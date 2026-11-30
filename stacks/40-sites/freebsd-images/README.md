@@ -15,28 +15,27 @@ stack.
 ## Adoption
 
 The bucket, its settings, the distribution, the web ACL, and the plan
-subscription existed before this stack and are adopted by `imports.tf`. The
-distribution and the web ACL keep the identifiers and names the console gave
-them, because renaming either replaces it. The subscription's Amazon Resource
-Name (ARN) carries the account ID, so it is never committed: the adoption run
-reads it and passes it as `TF_VAR_plan_subscription_arn`, for example
+subscription existed before this stack and were adopted with `import` blocks
+on 2026-11-30 (11 imported, 1 added, 4 changed, 0 destroyed; the in-place
+changes were default tags and the lifecycle rule's explicit empty filter).
+The distribution and the web ACL keep the identifiers and names the console
+gave them, because renaming either replaces it. The subscription's Amazon
+Resource Name (ARN) carries the account ID, so the adoption run read it and
+passed it as a variable; the `import` blocks and that variable were removed
+once the state held the adopted resources.
 
-```sh
-aws sso login --profile cybris-engineer --use-device-code
-export AWS_PROFILE=cybris-engineer
-cd stacks/40-sites/freebsd-images
-TF_VAR_plan_subscription_arn="$(aws pricing-plan-manager list-subscriptions \
-  --query "subscriptionSummaries[?contains(resourceArns, '$(aws cloudfront get-distribution \
-  --id E2GYFK0ZVDALQB --query Distribution.ARN --output text)')].arn | [0]" --output text)"
-export TF_VAR_plan_subscription_arn
-tofu init
-tofu plan -out tf.plan
-```
+## Distribution
 
-The plan must read 11 to import, 1 to add (the certificate), and **0 to
-destroy, 0 to replace**; the in-place changes are the provider's default tags.
-`imports.tf` and the variable are removed once the state holds the adopted
-resources.
+The distribution serves `freebsd-images.cybris.net` with the ACM certificate,
+Transport Layer Security (TLS) 1.2 at least (`TLSv1.2_2021`), Server Name
+Indication (SNI) only, IPv4 and IPv6, and HTTP redirected to HTTPS. It reads
+the bucket through the bucket's REST endpoint with origin access control
+(OAC), which signs each request; the bucket policy grants `s3:GetObject` to
+CloudFront for this distribution only. Responses carry the AWS managed
+`Managed-SecurityHeadersPolicy` headers, HTTP Strict Transport Security
+(HSTS) among them, and are cached with `Managed-CachingOptimized`; objects
+the publish workflows upload with `Cache-Control: no-cache` are revalidated
+on every request, and the images are invalidated after each upload.
 
 ## Plan
 
@@ -52,6 +51,10 @@ The certificate is validated by a DNS record in the `cybris.net` zone, which
 is served by persephone.cybris.net and FreeDNS, not Route 53. The
 `certificate_validation_records` output gives the record; it goes into the
 zone through the `cybris/` root of the `infrastructure` repository.
+`aws_acm_certificate_validation` waits until ACM has seen that record, so on
+an empty account the certificate is created first (`tofu apply
+-target=aws_acm_certificate.this`), the record is added to the zone, and the
+rest of the stack is applied afterwards.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
@@ -76,7 +79,9 @@ No modules.
 | Name | Type |
 | ---- | ---- |
 | [aws_acm_certificate.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/acm_certificate) | resource |
+| [aws_acm_certificate_validation.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/acm_certificate_validation) | resource |
 | [aws_cloudfront_distribution.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudfront_distribution) | resource |
+| [aws_cloudfront_origin_access_control.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudfront_origin_access_control) | resource |
 | [aws_pricingplanmanager_subscription.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/pricingplanmanager_subscription) | resource |
 | [aws_s3_bucket.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket) | resource |
 | [aws_s3_bucket_lifecycle_configuration.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_lifecycle_configuration) | resource |
@@ -88,16 +93,15 @@ No modules.
 | [aws_s3_bucket_website_configuration.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_website_configuration) | resource |
 | [aws_wafv2_web_acl.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/wafv2_web_acl) | resource |
 | [aws_cloudfront_cache_policy.caching_optimized](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/cloudfront_cache_policy) | data source |
+| [aws_cloudfront_response_headers_policy.security_headers](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/cloudfront_response_headers_policy) | data source |
 | [aws_iam_policy_document.bucket](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
-| [aws_wafv2_web_acl.adopted](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/wafv2_web_acl) | data source |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_bucket_name"></a> [bucket\_name](#input\_bucket\_name) | Bucket that holds the freebsd-cloud-img page and images. | `string` | `"freebsd-images"` | no |
-| <a name="input_plan_subscription_arn"></a> [plan\_subscription\_arn](#input\_plan\_subscription\_arn) | ARN of the CloudFront flat-rate plan subscription that already covers the distribution. Needed only while imports.tf adopts it; supplied at run time, never committed, because it carries the account ID. | `string` | `null` | no |
 | <a name="input_region"></a> [region](#input\_region) | Region of the bucket, the certificate, and the web ACL. | `string` | `"us-east-1"` | no |
 | <a name="input_site_hostname"></a> [site\_hostname](#input\_site\_hostname) | Name the distribution serves; its records are in the cybris.net zone, outside AWS. | `string` | `"freebsd-images.cybris.net"` | no |
 

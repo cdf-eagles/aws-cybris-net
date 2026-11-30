@@ -20,9 +20,3 @@ variable "site_hostname" {
   type        = string
   default     = "freebsd-images.cybris.net"
 }
-
-variable "plan_subscription_arn" {
-  description = "ARN of the CloudFront flat-rate plan subscription that already covers the distribution. Needed only while imports.tf adopts it; supplied at run time, never committed, because it carries the account ID."
-  type        = string
-  default     = null
-}
