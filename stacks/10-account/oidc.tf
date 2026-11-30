@@ -46,7 +46,7 @@ data "aws_iam_policy_document" "github_trust" {
 # freebsd-cloud-img publishes its images and web page with `aws s3 sync`.
 resource "aws_iam_role" "gha_freebsd_cloud_img_publish" {
   name                 = "gha-freebsd-cloud-img-publish"
-  description          = "GitHub Actions in freebsd-cloud-img, main branch only: publish to the freebsd-images bucket."
+  description          = "GitHub Actions in freebsd-cloud-img, main branch only: publish to the freebsd-images bucket and invalidate its distribution."
   assume_role_policy   = data.aws_iam_policy_document.github_trust["freebsd_cloud_img_publish"].json
   max_session_duration = 3600
 }
@@ -67,6 +67,15 @@ data "aws_iam_policy_document" "freebsd_images_publish" {
       "s3:AbortMultipartUpload",
     ]
     resources = ["arn:${data.aws_partition.current.partition}:s3:::freebsd-images/*"]
+  }
+
+  # The account's only distribution fronts the bucket (40-sites/freebsd-images);
+  # a publish clears its cached copies.
+  statement {
+    sid       = "InvalidateCache"
+    effect    = "Allow"
+    actions   = ["cloudfront:CreateInvalidation"]
+    resources = ["arn:${data.aws_partition.current.partition}:cloudfront::${local.account_id}:distribution/*"]
   }
 }
 
@@ -110,4 +119,10 @@ resource "aws_iam_role_policy" "gha_aws_cybris_net_plan_state" {
   name   = "read-state-and-lock"
   role   = aws_iam_role.gha_aws_cybris_net_plan.id
   policy = data.aws_iam_policy_document.state_plan.json
+}
+
+resource "aws_iam_role_policy" "gha_aws_cybris_net_plan_pricing_plans" {
+  name   = "read-pricing-plans"
+  role   = aws_iam_role.gha_aws_cybris_net_plan.id
+  policy = data.aws_iam_policy_document.pricing_plan_read.json
 }

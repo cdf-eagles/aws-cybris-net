@@ -208,3 +208,17 @@ resource "aws_iam_policy" "engineer_lead" {
   description = "Additions to PowerUserAccess for the EngineerLead permission set and the CI apply role."
   policy      = data.aws_iam_policy_document.engineer_lead.json
 }
+
+# ReadOnlyAccess does not yet cover the flat-rate plans CloudFront
+# distributions subscribe to, so reading a plan is granted on its own.
+data "aws_iam_policy_document" "pricing_plan_read" {
+  statement {
+    sid    = "ReadPricingPlans"
+    effect = "Allow"
+    actions = [
+      "pricingplanmanager:GetSubscription",
+      "pricingplanmanager:ListSubscriptions",
+    ]
+    resources = ["*"]
+  }
+}

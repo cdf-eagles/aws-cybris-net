@@ -22,6 +22,7 @@ the less often it changes and the more it protects.
 | `stacks/10-account` | identity (Identity and Access Management (IAM) Identity Center permission sets, OpenID Connect roles for GitHub Actions), CloudTrail, GuardDuty, Config, budgets, cost anomaly alerts, contacts, the restic backup bucket for soundwave and its IAM user | `aws-cybris-net/10-account.tfstate` | administrator |
 | `stacks/20-platform` | Virtual Private Cloud (VPC), subnets, security groups, Key Management Service (KMS) key and the account's default Elastic Block Store (EBS) key setting, Elastic Internet Protocol (IP) address (EIP), data volumes, snapshot policy | `aws-cybris-net/20-platform.tfstate` | engineer |
 | `stacks/30-hosts/<name>` | one instance per directory, its volume attachments, EIP association, and status-check alarm; the only stacks that are ever destroyed | `aws-cybris-net/30-hosts-<name>.tfstate` | engineer |
+| `stacks/40-sites/<name>` | a public site: its S3 bucket, CloudFront distribution, AWS WAF web access control list (ACL), CloudFront flat-rate plan, and AWS Certificate Manager (ACM) certificate | `aws-cybris-net/40-sites-<name>.tfstate` | engineer |
 | `modules/` | code shared by the stacks | -- | -- |
 
 Stacks read each other's **identifiers only** through `terraform_remote_state`
@@ -39,7 +40,8 @@ number order ("Applying every stack from nothing").
   the plan runs, and is applied from its branch on a workstation before its
   pull request merges; the Plan check still refuses any destroy or replace, so
   it passes once the apply has run. The EIP, the data volumes, the KMS key,
-  the VPC, and the state bucket carry `prevent_destroy`.
+  the VPC, the state bucket, and the `freebsd-images` bucket carry
+  `prevent_destroy`.
 - Every stack pins `required_version` and the AWS provider, and commits its
   `.terraform.lock.hcl`.
 - Credentials come from IAM Identity Center (`aws sso login`) for people and
@@ -356,6 +358,10 @@ with no targeted apply:
    that `10-account` outputs.
 4. Each `30-hosts/<name>`, as engineer, which reads `10-account` and
    `20-platform`, after the Marketplace subscription and the key pair.
+5. Each `40-sites/<name>`, as engineer, which reads no other stack. A site
+   served under its own name needs its certificate's validation record in
+   the `cybris.net` zone before the distribution can carry the name; the
+   stack's README gives the order.
 
 A change that makes a stack read a higher-numbered one breaks this order and
 is refused in review; the account default that names a `20-platform` key is
@@ -513,7 +519,7 @@ clean from a workstation.
 | Workflow | Trigger | Role | Does |
 |---|---|---|---|
 | Validate | every pull request | none | format, validate, tflint, Checkov |
-| Plan | every pull request, every push to `main`, weekly | `gha-aws-cybris-net-plan` (ReadOnlyAccess plus state read; trusts pull requests and `main`) | `tofu plan` of `20-platform` and `30-hosts/persephone`, summary line in the job summary; **fails if the plan would destroy or replace anything**; weekly, opens, updates, or closes each stack's `AWS drift` issue |
+| Plan | every pull request, every push to `main`, weekly | `gha-aws-cybris-net-plan` (ReadOnlyAccess plus state read; trusts pull requests and `main`) | `tofu plan` of `20-platform`, `30-hosts/persephone`, and `40-sites/freebsd-images`, summary line in the job summary; **fails if the plan would destroy or replace anything**; weekly, opens, updates, or closes each stack's `AWS drift` issue |
 | SonarCloud analysis (in mcp-allowlist-proxy, py-findbig, and zpool-status-exporter) | pull requests of the repository's own branches, every push to `main` | `gha-sonarcloud-scan` (reads `/ci/sonarcloud/token` only; trusts pull requests and `main`) | reads the SonarCloud token and runs the analysis with test coverage |
 | Apply | not yet | `gha-aws-cybris-net-apply` (the EngineerLead policy) | decided 2026-10-05: applies stay on a workstation until the rebuild of the host is done; the workflow and its role follow afterwards |
 
