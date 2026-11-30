@@ -5,9 +5,10 @@ Cloud (VPC) with its six subnets, Internet gateway, and route tables, now
 dual-stack with an Amazon-provided Internet Protocol version 6 (IPv6) /56; the
 security group the hosts attach, one resource per rule, with IPv6 rules only
 for the services the host answers on IPv6 (Hypertext Transfer Protocol (HTTP),
-HTTP Secure (HTTPS), and Network Time Protocol (NTP)); the Key Management
-Service (KMS) key that encrypts every volume and is the account's default
-Elastic Block Store (EBS) key; the Elastic Internet Protocol
+HTTP Secure (HTTPS), and Network Time Protocol (NTP)); the account's default
+Elastic Block Store (EBS) encryption key, set to the Amazon Web Services
+(AWS)-managed `aws/ebs` key, which also encrypts every volume; the customer
+Key Management Service (KMS) key the volumes used before; the Elastic Internet Protocol
 (IP) address (EIP) and its reverse record; the two data volumes; and the Data
 Lifecycle Manager (DLM) policy that snapshots them daily. Everything that
 existed is adopted with `import` blocks; nothing here is stopped, replaced, or
@@ -139,6 +140,20 @@ the repository README (this stack reads no `op.env`).
 | `aws_eip.persephone`, `aws_eip_domain_name.persephone` | `eipalloc-08226c5c3ed6579f4` |
 | `aws_ebs_volume.data["home"]`, `["web"]` | `vol-00120fb20ff72e79c`, `vol-0bf39b92006003b08` |
 
+## Moving the volumes to the AWS-managed key
+
+An EBS volume's key cannot change in place, so the data volumes and the root
+volume (`30-hosts/persephone`) moved to `aws/ebs` by a stop of the instance:
+each volume was snapshotted, a new volume was created from the snapshot with
+`aws/ebs`, the new volumes were attached at the same device names, and the
+state of `aws_ebs_volume.data` and `aws_volume_attachment.data` was moved to
+them with `tofu state rm` and `tofu import`, because `prevent_destroy` blocks
+the replacement a plan would otherwise make. The root volume needs no state
+move: the instance reads it at its device name, and its `kms_key_id` comes
+from this stack's `kms_key_arn` output. The old volumes stay detached, with
+`Protected = true` and no `Backup` tag, until the move has soaked; the customer
+key stays until the last snapshot made with it is deleted.
+
 ## Not managed here
 
 The default network access control list and Dynamic Host Configuration
@@ -201,6 +216,7 @@ No modules.
 | [aws_vpc_security_group_ingress_rule.ssh_ipv4](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_security_group_ingress_rule) | resource |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_iam_policy_document.persephone_key](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_kms_alias.ebs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/kms_alias) | data source |
 | [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
 | [terraform_remote_state.account](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/data-sources/remote_state) | data source |
 
@@ -221,7 +237,7 @@ No modules.
 | <a name="output_eip_allocation_id"></a> [eip\_allocation\_id](#output\_eip\_allocation\_id) | Allocation ID of the public address; 30-hosts associates it. |
 | <a name="output_eip_public_ip"></a> [eip\_public\_ip](#output\_eip\_public\_ip) | The public address of the DNS, NTP, and web services. |
 | <a name="output_instance_security_group_id"></a> [instance\_security\_group\_id](#output\_instance\_security\_group\_id) | The security group the hosts attach. |
-| <a name="output_kms_key_arn"></a> [kms\_key\_arn](#output\_kms\_key\_arn) | The key that encrypts every volume. |
+| <a name="output_kms_key_arn"></a> [kms\_key\_arn](#output\_kms\_key\_arn) | The key that encrypts every volume: the AWS-managed EBS key. |
 | <a name="output_private_subnet_ids"></a> [private\_subnet\_ids](#output\_private\_subnet\_ids) | Private subnet IDs by availability-zone letter. |
 | <a name="output_public_subnet_ids"></a> [public\_subnet\_ids](#output\_public\_subnet\_ids) | Public subnet IDs by availability-zone letter. |
 | <a name="output_vpc_id"></a> [vpc\_id](#output\_vpc\_id) | The VPC every host lives in. |

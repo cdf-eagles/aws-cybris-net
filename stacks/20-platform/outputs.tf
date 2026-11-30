@@ -24,8 +24,8 @@ output "instance_security_group_id" {
 }
 
 output "kms_key_arn" {
-  description = "The key that encrypts every volume."
-  value       = aws_kms_key.persephone.arn
+  description = "The key that encrypts every volume: the AWS-managed EBS key."
+  value       = data.aws_kms_alias.ebs.target_key_arn
 }
 
 output "eip_allocation_id" {
