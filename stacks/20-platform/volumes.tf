@@ -9,7 +9,7 @@ resource "aws_ebs_volume" "data" {
   iops              = 3000
   throughput        = 125
   encrypted         = true
-  kms_key_id        = aws_kms_key.persephone.arn
+  kms_key_id        = data.aws_kms_alias.ebs.target_key_arn
 
   tags = {
     Name      = each.value.name

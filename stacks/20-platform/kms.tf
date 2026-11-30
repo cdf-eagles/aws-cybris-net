@@ -1,4 +1,5 @@
-# The key that encrypts every volume and is the account's EBS default key.
+# The customer key that encrypted the volumes before they moved to aws/ebs. It
+# stays until the last snapshot made with it is deleted.
 data "aws_iam_policy_document" "persephone_key" {
   #checkov:skip=CKV_AWS_109:a key policy names its own key as * and must grant the account root kms:*
   #checkov:skip=CKV_AWS_111:a key policy names its own key as * and must grant the account root kms:*
@@ -39,8 +40,13 @@ resource "aws_kms_alias" "persephone" {
   target_key_id = aws_kms_key.persephone.key_id
 }
 
-# New volumes default to this key. Created, not imported: setting the default
-# to the key it already names changes nothing.
+# The AWS-managed EBS key, read by alias; its ARN is what EC2 reports on a
+# volume, so comparing it with a volume's key shows no difference.
+data "aws_kms_alias" "ebs" {
+  name = "alias/aws/ebs"
+}
+
+# New volumes default to the AWS-managed key.
 resource "aws_ebs_default_kms_key" "this" {
-  key_arn = aws_kms_key.persephone.arn
+  key_arn = data.aws_kms_alias.ebs.target_key_arn
 }
