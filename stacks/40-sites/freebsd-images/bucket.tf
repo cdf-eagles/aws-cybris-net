@@ -1,6 +1,4 @@
 resource "aws_s3_bucket" "this" {
-  #checkov:skip=CKV2_AWS_6:Adopted as found; public until CloudFront serves every file.
-
   bucket = var.bucket_name
 
   lifecycle {
@@ -17,17 +15,12 @@ resource "aws_s3_bucket_ownership_controls" "this" {
 }
 
 resource "aws_s3_bucket_public_access_block" "this" {
-  #checkov:skip=CKV_AWS_53:Adopted as found; public until CloudFront serves every file.
-  #checkov:skip=CKV_AWS_54:Adopted as found; public until CloudFront serves every file.
-  #checkov:skip=CKV_AWS_55:Adopted as found; public until CloudFront serves every file.
-  #checkov:skip=CKV_AWS_56:Adopted as found; public until CloudFront serves every file.
-
   bucket = aws_s3_bucket.this.id
 
-  block_public_acls       = false
-  ignore_public_acls      = false
-  block_public_policy     = false
-  restrict_public_buckets = false
+  block_public_acls       = true
+  ignore_public_acls      = true
+  block_public_policy     = true
+  restrict_public_buckets = true
 }
 
 resource "aws_s3_bucket_policy" "this" {
@@ -84,10 +77,12 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
   depends_on = [aws_s3_bucket_versioning.this]
 }
 
+# The old website address now sends every request to the site's own name.
 resource "aws_s3_bucket_website_configuration" "this" {
   bucket = aws_s3_bucket.this.id
 
-  index_document {
-    suffix = "index.html"
+  redirect_all_requests_to {
+    host_name = var.site_hostname
+    protocol  = "https"
   }
 }

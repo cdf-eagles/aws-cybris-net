@@ -31,6 +31,18 @@ resource "aws_cloudfront_distribution" "this" {
     response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security_headers.id
   }
 
+  # A missing object reaches CloudFront as 403; both show the not-found page.
+  dynamic "custom_error_response" {
+    for_each = [403, 404]
+
+    content {
+      error_code            = custom_error_response.value
+      response_code         = 404
+      response_page_path    = "/error.html"
+      error_caching_min_ttl = 60
+    }
+  }
+
   restrictions {
     geo_restriction {
       restriction_type = "none"

@@ -519,7 +519,7 @@ clean from a workstation.
 | Workflow | Trigger | Role | Does |
 |---|---|---|---|
 | Validate | every pull request | none | format, validate, tflint, Checkov |
-| Plan | every pull request, every push to `main`, weekly | `gha-aws-cybris-net-plan` (ReadOnlyAccess plus state read; trusts pull requests and `main`) | `tofu plan` of `20-platform` and `30-hosts/persephone`, summary line in the job summary; **fails if the plan would destroy or replace anything**; weekly, opens, updates, or closes each stack's `AWS drift` issue |
+| Plan | every pull request, every push to `main`, weekly | `gha-aws-cybris-net-plan` (ReadOnlyAccess plus state read; trusts pull requests and `main`) | `tofu plan` of `20-platform`, `30-hosts/persephone`, and `40-sites/freebsd-images`, summary line in the job summary; **fails if the plan would destroy or replace anything**; weekly, opens, updates, or closes each stack's `AWS drift` issue |
 | SonarCloud analysis (in mcp-allowlist-proxy, py-findbig, and zpool-status-exporter) | pull requests of the repository's own branches, every push to `main` | `gha-sonarcloud-scan` (reads `/ci/sonarcloud/token` only; trusts pull requests and `main`) | reads the SonarCloud token and runs the analysis with test coverage |
 | Apply | not yet | `gha-aws-cybris-net-apply` (the EngineerLead policy) | decided 2026-10-05: applies stay on a workstation until the rebuild of the host is done; the workflow and its role follow afterwards |
 

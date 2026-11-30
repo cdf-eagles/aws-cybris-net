@@ -37,6 +37,16 @@ CloudFront for this distribution only. Responses carry the AWS managed
 the publish workflows upload with `Cache-Control: no-cache` are revalidated
 on every request, and the images are invalidated after each upload.
 
+The bucket is private: all four public access block settings are on, and
+the policy allows only this distribution to read. A missing object reaches
+CloudFront as 403, because CloudFront may not list the bucket, so both 403
+and 404 show the site's `/error.html` with status 404. The bucket's S3
+website endpoint, the address the site had before, redirects every request
+to `https://freebsd-images.cybris.net`.
+
+The stack is planned by the Plan workflow with the other CI stacks; it is
+applied from a workstation.
+
 ## Plan
 
 A flat-rate plan covers exactly one distribution and one web ACL, so the web
