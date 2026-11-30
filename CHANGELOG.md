@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-11-29
+  - New stack `stacks/40-sites/freebsd-images` adopts, with `import` blocks, the freebsd-cloud-img download site as it stands: the `freebsd-images` bucket and its settings, the CloudFront distribution and the AWS WAF web access control list (ACL) created with it, and the CloudFront flat-rate Free plan that covers both. It adds an AWS Certificate Manager (ACM) certificate for `freebsd-images.cybris.net`, validated by a record in the `cybris.net` zone, so a later change can serve the site under that name over HTTPS and make the bucket private. Found internally from backlog item 111.
+  - `10-account` lets the ReadOnly permission set and the Plan role read flat-rate plan subscriptions, which ReadOnlyAccess does not yet cover, so a plan of a stack that holds one can run read-only. The freebsd-cloud-img publish role may invalidate the account's distributions, so a publish can clear the cached copies of the files it replaced. Found internally from backlog item 111.
 - 2026-11-27
   - `scripts/github-settings/postfix-edge.conf` adds the public `postfix-edge` repository, which builds a Postfix container image for `linux/amd64` and `linux/arm64`: Tool drift its only third-party workflow, and the `main` ruleset requires `Lint`, `Secret scan`, `Build and test (amd64)`, `Build and test (arm64)`, and `Snyk`. It sets no `release_tags`, because the image's tags follow Postfix's own releases rather than release tags in the repository. Found internally from backlog item 170.
 - 2026-11-25

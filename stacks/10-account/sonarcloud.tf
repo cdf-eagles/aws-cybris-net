@@ -62,6 +62,7 @@ data "aws_iam_policy_document" "read_only" {
   source_policy_documents = [
     data.aws_iam_policy_document.guardrails.json,
     data.aws_iam_policy_document.deny_sonarcloud_token_decrypt.json,
+    data.aws_iam_policy_document.pricing_plan_read.json,
   ]
 }
 
