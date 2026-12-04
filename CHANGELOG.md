@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-03
+  - The `freebsd-images` distribution accepts only Transport Layer Security (TLS) 1.3 (`TLSv1.3_2025`), up from 1.2 or later (`TLSv1.2_2021`). CloudFront offers its hybrid post-quantum key exchange, which pairs X25519 with the Module-Lattice-Based Key-Encapsulation Mechanism (ML-KEM), only over TLS 1.3, so a TLS 1.2 connection had none; the change is an in-place update of the distribution. Found internally from backlog item 699.
 - 2026-11-30
   - `stacks/10-account` adds the daily budget `Savings Plans utilization`, which emails the alert address when a day's utilization of the account's Savings Plans falls below 80 percent. The account buys a 1-year, no-upfront Amazon Elastic Compute Cloud (EC2) Instance Savings Plan for persephone's `t3a` family by hand, and the budget is what shows a commitment going unused: a daily period catches a stopped or resized host within about two days, where a monthly one would wait for the month's average to fall, and 80 percent passes a short outage such as a volume or instance replacement. Found internally from backlog item 153.
 - 2026-11-29
