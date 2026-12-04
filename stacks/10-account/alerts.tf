@@ -139,6 +139,40 @@ resource "aws_budgets_budget" "restic_soundwave" {
   depends_on = [aws_ce_cost_allocation_tag.backup]
 }
 
+resource "aws_budgets_budget" "savings_plans_utilization" {
+  name         = "Savings Plans utilization"
+  budget_type  = "SAVINGS_PLANS_UTILIZATION"
+  limit_amount = "100.0"
+  limit_unit   = "PERCENTAGE"
+  time_unit    = "DAILY"
+
+  # The provider's documented cost types for a utilization budget.
+  cost_types {
+    include_credit             = false
+    include_discount           = false
+    include_other_subscription = false
+    include_recurring          = false
+    include_refund             = false
+    include_subscription       = true
+    include_support            = false
+    include_tax                = false
+    include_upfront            = false
+    use_blended                = false
+  }
+
+  notification {
+    comparison_operator        = "LESS_THAN"
+    threshold                  = 80
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "ACTUAL"
+    subscriber_email_addresses = [var.alert_email]
+  }
+
+  lifecycle {
+    ignore_changes = [time_period_start]
+  }
+}
+
 resource "aws_ce_anomaly_monitor" "services" {
   name              = "Default-Services-Monitor"
   monitor_type      = "DIMENSIONAL"

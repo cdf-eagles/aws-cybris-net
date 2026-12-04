@@ -11,7 +11,8 @@ under `session-manager/` and encrypt the session stream with the
 `alias/session-manager` key;
 CloudTrail; GuardDuty; Amazon Web Services (AWS) Config (adopted); IAM Access Analyzer; the Simple
 Notification Service (SNS) topic that budget and GuardDuty alerts publish to;
-the cost budget (adopted); the Cost Anomaly Detection monitor and its
+the cost budget (adopted); the daily Savings Plans utilization budget; the
+Cost Anomaly Detection monitor and its
 subscription (adopted); the alternate contacts; the password policy
 (adopted); Elastic Block Store (EBS) encryption by default (adopted; the
 default key is set by `20-platform`, beside the key); and
@@ -224,6 +225,17 @@ Detection writes, so BillingAccess's inline policy is the guard rails plus
 the anomaly read, create, and update actions; deleting a monitor or a
 subscription stays with AdministratorAccess.
 
+## Savings Plans utilization
+
+The account holds a 1-year, no-upfront Amazon Elastic Compute Cloud (EC2)
+Instance Savings Plan for the `t3a` family in us-east-1, sized to persephone's `t3a.medium`. It is bought
+by hand in the Billing and Cost Management console; OpenTofu does not manage
+Savings Plans purchases. The budget `Savings Plans utilization` resets daily
+and emails `alert_email` when a day's utilization of the account's Savings
+Plans falls below 80 percent, which happens when persephone stops for several
+hours or leaves the `t3a` family. Savings Plans utilization data can take up
+to 48 hours to appear, so the alert trails the day it reports on.
+
 ## Restic backups of soundwave
 
 `cybris-soundwave-restic` takes restic backups from soundwave.sleem.net. It
@@ -314,6 +326,7 @@ No modules.
 | [aws_account_alternate_contact.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/account_alternate_contact) | resource |
 | [aws_budgets_budget.monthly](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/budgets_budget) | resource |
 | [aws_budgets_budget.restic_soundwave](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/budgets_budget) | resource |
+| [aws_budgets_budget.savings_plans_utilization](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/budgets_budget) | resource |
 | [aws_ce_anomaly_monitor.services](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ce_anomaly_monitor) | resource |
 | [aws_ce_anomaly_subscription.services](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ce_anomaly_subscription) | resource |
 | [aws_ce_cost_allocation_tag.backup](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ce_cost_allocation_tag) | resource |
