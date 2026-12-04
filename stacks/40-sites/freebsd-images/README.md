@@ -27,8 +27,9 @@ once the state held the adopted resources.
 ## Distribution
 
 The distribution serves `freebsd-images.cybris.net` with the ACM certificate,
-Transport Layer Security (TLS) 1.2 at least (`TLSv1.2_2021`), Server Name
-Indication (SNI) only, IPv4 and IPv6, and HTTP redirected to HTTPS. It reads
+Transport Layer Security (TLS) 1.3 only (`TLSv1.3_2025`), which always uses
+CloudFront's hybrid post-quantum key exchange, Server Name Indication (SNI)
+only, IPv4 and IPv6, and HTTP redirected to HTTPS. It reads
 the bucket through the bucket's REST endpoint with origin access control
 (OAC), which signs each request; the bucket policy grants `s3:GetObject` to
 CloudFront for this distribution only. Responses carry the AWS managed
