@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-05
+  - The README's Licenses section names the repository's license and the Mozilla Public License 2.0 of the AWS provider and OpenTofu, which `tofu init` downloads and the repository does not contain. Found internally from backlog item 712.
 - 2026-12-03
   - The `freebsd-images` distribution accepts only Transport Layer Security (TLS) 1.3 (`TLSv1.3_2025`), up from 1.2 or later (`TLSv1.2_2021`). CloudFront offers its hybrid post-quantum key exchange, which pairs X25519 with the Module-Lattice-Based Key-Encapsulation Mechanism (ML-KEM), only over TLS 1.3, so a TLS 1.2 connection had none; the change is an in-place update of the distribution. Found internally from backlog item 699.
 - 2026-11-30

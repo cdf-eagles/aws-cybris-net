@@ -541,3 +541,9 @@ credentials. Plans take no state lock; nothing in CI writes to the bucket.
 the first owns the bucket the CI roles read state from, the second creates
 those roles and holds the account's identity configuration. Their state is
 in the bucket like every other stack's.
+
+## Licenses
+
+The files in this repository are under the [BSD 3-Clause license](LICENSE).
+
+The repository holds only configuration and scripts and copies in no third-party code. `tofu init` downloads the HashiCorp AWS provider (Mozilla Public License 2.0) from the OpenTofu registry at the version pinned in each stack's `.terraform.lock.hcl`, and OpenTofu itself is under the Mozilla Public License 2.0; neither is part of this repository. The provider's source is at [hashicorp/terraform-provider-aws](https://github.com/hashicorp/terraform-provider-aws).
