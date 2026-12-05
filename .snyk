@@ -18,3 +18,12 @@ ignore:
           2026-11-19, backlog item 572.
         expires: 2027-02-17T00:00:00.000Z
         created: 2026-11-19T00:00:00.000Z
+  SNYK-PYTHON-MARKDOWN-23775785:
+    - '*':
+        reason: >-
+          markdown 3.11.4 is reached only through checkov's cloudsplaining
+          dependency, which renders its own report text; checkov in CI never
+          renders Markdown from outside input, and no fixed markdown version
+          exists. Accepted 2026-12-05, backlog item 712.
+        expires: 2027-03-05T00:00:00.000Z
+        created: 2026-12-05T00:00:00.000Z
