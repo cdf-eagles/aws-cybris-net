@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-06
+  - The Plan workflow masks the AWS account ID and the session's access key ID, which its public job logs printed: the account ID inside the Amazon Resource Names (ARNs) of OpenTofu's refresh lines, and the key in every later step's environment. The role step reads the account ID from the new session, stops if it is not 12 digits, and masks it before any step prints it. Found internally from backlog item 721.
 - 2026-12-05
   - The README's Licenses section names the repository's license and the Mozilla Public License 2.0 of the AWS provider and OpenTofu, which `tofu init` downloads and the repository does not contain. Found internally from backlog item 712.
   - The Snyk job accepts SNYK-PYTHON-MARKDOWN-23775785 (Common Vulnerabilities and Exposures (CVE) entry CVE-2019-25781) until 2027-03-05: markdown, reached only through checkov's cloudsplaining dependency, has no fixed version, and checkov in CI renders no Markdown from outside input. Found internally from backlog item 712.
