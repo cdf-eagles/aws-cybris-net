@@ -310,9 +310,9 @@ than destroyed by code. The CI apply role arrives with the Apply workflow.
 
 | Name | Version |
 | ---- | ------- |
-| <a name="provider_aws"></a> [aws](#provider\_aws) | 6.71.0 |
-| <a name="provider_aws.us_east_2"></a> [aws.us\_east\_2](#provider\_aws.us\_east\_2) | 6.71.0 |
-| <a name="provider_aws.us_west_2"></a> [aws.us\_west\_2](#provider\_aws.us\_west\_2) | 6.71.0 |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | 6.74.0 |
+| <a name="provider_aws.us_east_2"></a> [aws.us\_east\_2](#provider\_aws.us\_east\_2) | 6.74.0 |
+| <a name="provider_aws.us_west_2"></a> [aws.us\_west\_2](#provider\_aws.us\_west\_2) | 6.74.0 |
 
 ## Modules
 

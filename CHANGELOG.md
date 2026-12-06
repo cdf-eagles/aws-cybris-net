@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-06
+  - The `00-bootstrap`, `10-account`, `20-platform`, and `30-hosts/persephone` stacks lock the AWS provider at 6.74.0, up from 6.71.0, the version `40-sites/freebsd-images` already locks, so every stack runs the same provider; the READMEs' provider tables move with it. It replaces Dependabot's 6.73.0 pull request, which cannot pass CI because terraform-docs rewrites those tables and Dependabot gets no OpenID Connect token for plans.
   - The Plan workflow masks the AWS account ID and the session's access key ID, which its public job logs printed: the account ID inside the Amazon Resource Names (ARNs) of OpenTofu's refresh lines, and the key in every later step's environment. The role step reads the account ID from the new session, stops if it is not 12 digits, and masks it before any step prints it. Found internally from backlog item 721.
 - 2026-12-05
   - The README's Licenses section names the repository's license and the Mozilla Public License 2.0 of the AWS provider and OpenTofu, which `tofu init` downloads and the repository does not contain. Found internally from backlog item 712.
