@@ -1,5 +1,6 @@
 resource "aws_acm_certificate" "this" {
   domain_name       = var.site_hostname
+  key_algorithm     = "EC_secp384r1"
   validation_method = "DNS"
 
   lifecycle {

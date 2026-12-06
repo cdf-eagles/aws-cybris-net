@@ -433,7 +433,10 @@ by Dependabot; gitleaks and terraform-docs by version and checksum, and
 OpenTofu and tflint as `TOFU_VERSION` and `TFLINT_VERSION`, in the workflows'
 `env`, where the weekly run's Tool drift job opens an issue when one falls
 behind its latest release. `pre-commit install` also installs a push hook that
-runs gitleaks over the commits being pushed.
+runs gitleaks over the commits being pushed. Both gitleaks scans read
+`.gitleaks.toml`: gitleaks' default rules plus an allowlist for ACM
+key-algorithm names, which the default `generic-api-key` rule reports as
+secrets.
 
 The Validate workflow's Snyk job tests the Python tools pinned in
 `ci/requirements.txt` and `ci/checkov/requirements.txt` and fails on any high or critical dependency issue, a

@@ -1,0 +1,9 @@
+# gitleaks reads this file from the repository root: the default rules, plus
+# the allowlist below.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "AWS Certificate Manager key-algorithm names after a key keyword, such as key_algorithm = \"EC_secp384r1\", which generic-api-key reports as secrets. Only the whole match of the keyword and a name from the fixed list is allowed, so a token after the keyword still fails."
+regexTarget = "match"
+regexes = ['''(?i)^[a-z_]*key[a-z_]*(?:[ \t]*=[ \t]*|[ \t]+)"?(?:(?:RSA[_-](?:1024|2048|3072|4096)|EC[_-](?:prime256v1|secp384r1|secp521r1))->)?(?:RSA[_-](?:1024|2048|3072|4096)|EC[_-](?:prime256v1|secp384r1|secp521r1))"?[ \t]*$''']

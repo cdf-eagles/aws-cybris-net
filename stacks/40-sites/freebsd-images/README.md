@@ -67,6 +67,15 @@ an empty account the certificate is created first (`tofu apply
 -target=aws_acm_certificate.this`), the record is added to the zone, and the
 rest of the stack is applied afterwards.
 
+The certificate's key is Elliptic Curve Digital Signature Algorithm (ECDSA)
+P-384 (`key_algorithm = "EC_secp384r1"`), which ACM issues and renews and
+CloudFront accepts for viewers. A change of key algorithm replaces the
+certificate: OpenTofu creates the new one, moves the distribution to it, and
+then deletes the old one. ACM gives every certificate for the same name in the
+same account the same validation record, so a replacement needs no change to
+the zone. The stack's Plan check refuses any plan that replaces a resource, so
+such a change is applied from its branch before the branch is pushed.
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
