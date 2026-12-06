@@ -77,7 +77,9 @@ jobs:
           tofu_version: ${{ env.TOFU_VERSION }}
           tofu_wrapper: false
       # The runner's own AWS command line exchanges the job's OpenID Connect
-      # token for a session; no third-party action is needed for that.
+      # token for a session; no third-party action is needed for that. The
+      # access key ID, the secret, the session, and the account ID are masked
+      # before any step prints them, plan output included.
       - name: Assume the plan role
         if: steps.gate.outputs.skip != 'true'
         env:
@@ -93,14 +95,22 @@ jobs:
             --duration-seconds 3600 \
             --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
             --output text)
+          echo "::add-mask::$key"
           echo "::add-mask::$secret"
           echo "::add-mask::$session"
+          export AWS_ACCESS_KEY_ID="$key" AWS_SECRET_ACCESS_KEY="$secret" AWS_SESSION_TOKEN="$session"
+          account=$(aws sts get-caller-identity --query Account --output text)
+          case "$account" in
+            [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+            *) echo "::error::the account ID did not read as 12 digits"; exit 1 ;;
+          esac
+          echo "::add-mask::$account"
           {
             echo "AWS_ACCESS_KEY_ID=$key"
             echo "AWS_SECRET_ACCESS_KEY=$secret"
             echo "AWS_SESSION_TOKEN=$session"
           } >> "$GITHUB_ENV"
-          aws sts get-caller-identity --query Arn --output text | sed 's/[0-9]\{12\}/<account id>/'
+          aws sts get-caller-identity --query Arn --output text
       - name: Plan
         id: plan
         if: steps.gate.outputs.skip != 'true'
