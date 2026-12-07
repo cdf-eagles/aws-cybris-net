@@ -7,13 +7,13 @@ security group the hosts attach, one resource per rule, with IPv6 rules only
 for the services the host answers on IPv6 (Hypertext Transfer Protocol (HTTP),
 HTTP Secure (HTTPS), and Network Time Protocol (NTP)); the account's default
 Elastic Block Store (EBS) encryption key, set to the Amazon Web Services
-(AWS)-managed `aws/ebs` key, which also encrypts every volume; the customer
-Key Management Service (KMS) key the volumes used before; the Elastic Internet Protocol
+(AWS)-managed `aws/ebs` key, which also encrypts every volume; the Elastic Internet Protocol
 (IP) address (EIP) and its reverse record; the two data volumes; and the Data
 Lifecycle Manager (DLM) policy that snapshots them daily. Everything that
 existed is adopted with `import` blocks; nothing here is stopped, replaced, or
 deleted by an apply, except the five unused security-group rules removed on
-2026-10-10 (`CHANGELOG.md`).
+2026-10-10 and the customer Key Management Service (KMS) key and its alias,
+retired on 2026-12-07 (`CHANGELOG.md`).
 
 Applied from a workstation with the engineer profile. State:
 `aws-cybris-net/20-platform.tfstate`. The role DLM assumes comes from
@@ -136,7 +136,7 @@ the repository README (this stack reads no `op.env`).
 | `aws_default_route_table.private` | `vpc-0a8f8c901d76ddc0a` (the VPC; the table is `rtb-06bacf40792e5d15d`) |
 | `aws_security_group.instance` and its 13 rules, plus the IPv6 egress rule AWS added | `sg-06944d97f3ccd432c`, rule IDs from `describe-security-group-rules` |
 | `aws_default_security_group.this` | `sg-00db20189e9817986` |
-| `aws_kms_key.persephone`, `aws_kms_alias.persephone` | `ac75f350-ad25-479c-99e2-d9bb78e3e1bf`, `alias/persephone-kms-key` |
+| `aws_kms_key.persephone`, `aws_kms_alias.persephone` (removed 2026-12-07) | `ac75f350-ad25-479c-99e2-d9bb78e3e1bf`, `alias/persephone-kms-key` |
 | `aws_eip.persephone`, `aws_eip_domain_name.persephone` | `eipalloc-08226c5c3ed6579f4` |
 | `aws_ebs_volume.data["home"]`, `["web"]` | `vol-00120fb20ff72e79c`, `vol-0bf39b92006003b08` |
 
@@ -150,9 +150,23 @@ state of `aws_ebs_volume.data` and `aws_volume_attachment.data` was moved to
 them with `tofu state rm` and `tofu import`, because `prevent_destroy` blocks
 the replacement a plan would otherwise make. The root volume needs no state
 move: the instance reads it at its device name, and its `kms_key_id` comes
-from this stack's `kms_key_arn` output. The old volumes stay detached, with
-`Protected = true` and no `Backup` tag, until the move has soaked; the customer
-key stays until the last snapshot made with it is deleted.
+from this stack's `kms_key_arn` output. The old volumes stayed detached, with
+`Protected = true` and no `Backup` tag, while the move soaked (2026-11-30 to
+2026-12-07).
+
+## Retiring the customer key
+
+Once the move had soaked, the customer key encrypted nothing in use: the three
+old volumes, their daily snapshots from before the move, and the snapshots the
+move itself took. Those are outside OpenTofu (the state moved to the new
+volumes, and Data Lifecycle Manager stops deleting a volume's snapshots once
+the volume loses its `Backup` tag), so they were deleted by hand first. The
+key and its alias were then removed from this stack, and its apply scheduled
+the key's deletion with the KMS default waiting period of 30 days; until that
+ends, `aws kms cancel-key-deletion` followed by `aws kms enable-key` brings the
+key back. The guard rails in `10-account` deny `kms:ScheduleKeyDeletion` and
+`ec2:DeleteVolume` on any resource tagged `Protected = true`, so that tag came
+off the key and the old volumes just before each was deleted.
 
 ## Not managed here
 
@@ -196,8 +210,6 @@ No modules.
 | [aws_eip.persephone](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/eip) | resource |
 | [aws_eip_domain_name.persephone](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/eip_domain_name) | resource |
 | [aws_internet_gateway.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/internet_gateway) | resource |
-| [aws_kms_alias.persephone](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_alias) | resource |
-| [aws_kms_key.persephone](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_key) | resource |
 | [aws_route.private_ipv6_default](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route) | resource |
 | [aws_route.public_ipv4_default](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route) | resource |
 | [aws_route.public_ipv6_default](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route) | resource |
@@ -214,10 +226,7 @@ No modules.
 | [aws_vpc_security_group_ingress_rule.public_ipv4](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_security_group_ingress_rule) | resource |
 | [aws_vpc_security_group_ingress_rule.public_ipv6](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_security_group_ingress_rule) | resource |
 | [aws_vpc_security_group_ingress_rule.ssh_ipv4](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_security_group_ingress_rule) | resource |
-| [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
-| [aws_iam_policy_document.persephone_key](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_kms_alias.ebs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/kms_alias) | data source |
-| [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
 | [terraform_remote_state.account](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/data-sources/remote_state) | data source |
 
 ## Inputs
