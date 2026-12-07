@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-07
+  - `stacks/20-platform` retires the customer Key Management Service (KMS) key `persephone-kms-key` and its alias, with the account-ID and partition data sources only its policy used; the apply schedules the key's deletion with the 30-day waiting period. After a week's soak on the AWS-managed `aws/ebs` key nothing in use is encrypted with it, so the old volumes and every snapshot made with it are deleted outside OpenTofu before the apply. Found internally from backlog item 152.
 - 2026-12-06
   - CI steps that test a value hand it to `grep` as a here-string, or capture a command's output first, instead of piping it into `grep -q`: under `pipefail` an early-exiting `grep` can fail the writer and so the step (shellcheck SC2337, reported once Homebrew's shellcheck was upgraded).
   - Continuous integration (CI) pins the Snyk command-line tool 1.1309.1 (by version and checksum) in place of 1.1308.4 and OpenTofu 1.13.11 in place of 1.13.9, the workstation's Homebrew versions and, for tools the workstation does not run, the newest releases. `.tool-versions` moves with them. Found internally from backlog item 637.

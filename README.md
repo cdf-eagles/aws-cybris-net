@@ -20,7 +20,7 @@ the less often it changes and the more it protects.
 |---|---|---|---|
 | `stacks/00-bootstrap` | the Simple Storage Service (S3) bucket that stores every stack's state, its own included | `aws-cybris-net/00-bootstrap.tfstate` | administrator |
 | `stacks/10-account` | identity (Identity and Access Management (IAM) Identity Center permission sets, OpenID Connect roles for GitHub Actions), CloudTrail, GuardDuty, Config, budgets, cost anomaly alerts, contacts, the restic backup bucket for soundwave and its IAM user | `aws-cybris-net/10-account.tfstate` | administrator |
-| `stacks/20-platform` | Virtual Private Cloud (VPC), subnets, security groups, Key Management Service (KMS) key and the account's default Elastic Block Store (EBS) key setting, Elastic Internet Protocol (IP) address (EIP), data volumes, snapshot policy | `aws-cybris-net/20-platform.tfstate` | engineer |
+| `stacks/20-platform` | Virtual Private Cloud (VPC), subnets, security groups, the account's default Elastic Block Store (EBS) key setting (the AWS-managed `aws/ebs` key), Elastic Internet Protocol (IP) address (EIP), data volumes, snapshot policy | `aws-cybris-net/20-platform.tfstate` | engineer |
 | `stacks/30-hosts/<name>` | one instance per directory, its volume attachments, EIP association, and status-check alarm; the only stacks that are ever destroyed | `aws-cybris-net/30-hosts-<name>.tfstate` | engineer |
 | `stacks/40-sites/<name>` | a public site: its S3 bucket, CloudFront distribution, AWS WAF web access control list (ACL), CloudFront flat-rate plan, and AWS Certificate Manager (ACM) certificate | `aws-cybris-net/40-sites-<name>.tfstate` | engineer |
 | `modules/` | code shared by the stacks | -- | -- |
@@ -39,9 +39,8 @@ number order ("Applying every stack from nothing").
   purpose states its expected plan line and every resource it destroys before
   the plan runs, and is applied from its branch on a workstation before its
   pull request merges; the Plan check still refuses any destroy or replace, so
-  it passes once the apply has run. The EIP, the data volumes, the KMS key,
-  the VPC, the state bucket, and the `freebsd-images` bucket carry
-  `prevent_destroy`.
+  it passes once the apply has run. The EIP, the data volumes, the VPC, the
+  state bucket, and the `freebsd-images` bucket carry `prevent_destroy`.
 - Every stack pins `required_version` and the AWS provider, and commits its
   `.terraform.lock.hcl`.
 - Credentials come from IAM Identity Center (`aws sso login`) for people and
@@ -353,9 +352,9 @@ with no targeted apply:
 2. `10-account`, as administrator (`AWS_PROFILE=cybris`), after the steps its
    README lists before a first apply. It creates the Data Lifecycle Manager
    (DLM) role and the permission sets the later stacks need.
-3. `20-platform`, as engineer (`AWS_PROFILE=cybris-engineer`). It creates the
-   KMS key, makes it the account's default EBS key, and passes the DLM role
-   that `10-account` outputs.
+3. `20-platform`, as engineer (`AWS_PROFILE=cybris-engineer`). It makes the
+   AWS-managed `aws/ebs` key the account's default EBS key and passes the DLM
+   role that `10-account` outputs.
 4. Each `30-hosts/<name>`, as engineer, which reads `10-account` and
    `20-platform`, after the Marketplace subscription and the key pair.
 5. Each `40-sites/<name>`, as engineer, which reads no other stack. A site

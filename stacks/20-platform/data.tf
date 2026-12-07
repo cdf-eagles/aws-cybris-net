@@ -1,7 +1,3 @@
-data "aws_caller_identity" "current" {}
-
-data "aws_partition" "current" {}
-
 data "terraform_remote_state" "account" {
   backend = "s3"
 
