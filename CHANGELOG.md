@@ -1,6 +1,8 @@
 # Changelog
 
 - 2026-12-06
+  - CI steps that test a value hand it to `grep` as a here-string, or capture a command's output first, instead of piping it into `grep -q`: under `pipefail` an early-exiting `grep` can fail the writer and so the step (shellcheck SC2337, reported once Homebrew's shellcheck was upgraded).
+  - Continuous integration (CI) pins the Snyk command-line tool 1.1309.1 (by version and checksum) in place of 1.1308.4 and OpenTofu 1.13.11 in place of 1.13.9, the workstation's Homebrew versions and, for tools the workstation does not run, the newest releases. `.tool-versions` moves with them. Found internally from backlog item 637.
   - The `00-bootstrap`, `10-account`, `20-platform`, and `30-hosts/persephone` stacks lock the AWS provider at 6.74.0, up from 6.71.0, the version `40-sites/freebsd-images` already locks, so every stack runs the same provider; the READMEs' provider tables move with it. It replaces Dependabot's 6.73.0 pull request, which cannot pass CI because terraform-docs rewrites those tables and Dependabot gets no OpenID Connect token for plans.
   - The Plan workflow masks the AWS account ID and the session's access key ID, which its public job logs printed: the account ID inside the Amazon Resource Names (ARNs) of OpenTofu's refresh lines, and the key in every later step's environment. The role step reads the account ID from the new session, stops if it is not 12 digits, and masks it before any step prints it. Found internally from backlog item 721.
 - 2026-12-05
