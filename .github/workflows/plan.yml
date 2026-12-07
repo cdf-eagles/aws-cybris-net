@@ -29,7 +29,7 @@ env:
   AWS_REGION: us-east-1
   AWS_DEFAULT_REGION: us-east-1
   TF_IN_AUTOMATION: "1"
-  TOFU_VERSION: 1.13.9
+  TOFU_VERSION: 1.13.11
 
 jobs:
   plan:
@@ -65,7 +65,7 @@ jobs:
           fi
           files=$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}")
           test -n "${files}"
-          if printf '%s\n' "${files}" | grep -qEv '^(\.github|ci)/'; then
+          if grep -qEv '^(\.github|ci)/' <<<"${files}"; then
             echo "::error::Dependabot gets no OpenID Connect token, so this plan cannot run; check the change out on a branch of your own"
             exit 1
           fi
