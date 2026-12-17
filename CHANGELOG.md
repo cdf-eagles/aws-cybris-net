@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-12-17
+  - The Snyk job accepts SNYK-PYTHON-ORJSON-24169316, SNYK-PYTHON-ORJSON-24223713, and SNYK-PYTHON-ORJSON-24337611 until 2027-03-17: orjson 3.13.0, reached only through checkov's cloudsplaining and policy-sentry dependencies, has no fixed version, checkov 3.4.15 still requires the same chain, and checkov in CI parses only this repository's files with it. Found internally from backlog item 783.
+  - packages' allowed actions add `vmactions/freebsd-vm`: its CI and Deploy workflows now build and test a FreeBSD pkg repository in a FreeBSD 15.1 virtual machine, and the pull request that added them stopped at start (`startup_failure`) because the action was not allowed. Found internally from backlog item 782.
 - 2026-12-07
   - `stacks/20-platform` retires the customer Key Management Service (KMS) key `persephone-kms-key` and its alias, with the account-ID and partition data sources only its policy used; the apply schedules the key's deletion with the 30-day waiting period. After a week's soak on the AWS-managed `aws/ebs` key nothing in use is encrypted with it, so the old volumes and every snapshot made with it are deleted outside OpenTofu before the apply. Found internally from backlog item 152.
 - 2026-12-06
