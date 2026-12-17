@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-17
+  - packages' allowed actions add `vmactions/freebsd-vm`: its CI and Deploy workflows now build and test a FreeBSD pkg repository in a FreeBSD 15.1 virtual machine, and the pull request that added them stopped at start (`startup_failure`) because the action was not allowed. Found internally from backlog item 782.
 - 2026-12-07
   - `stacks/20-platform` retires the customer Key Management Service (KMS) key `persephone-kms-key` and its alias, with the account-ID and partition data sources only its policy used; the apply schedules the key's deletion with the 30-day waiting period. After a week's soak on the AWS-managed `aws/ebs` key nothing in use is encrypted with it, so the old volumes and every snapshot made with it are deleted outside OpenTofu before the apply. Found internally from backlog item 152.
 - 2026-12-06
