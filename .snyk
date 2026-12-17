@@ -27,3 +27,36 @@ ignore:
           exists. Accepted 2026-12-05, backlog item 712.
         expires: 2027-03-05T00:00:00.000Z
         created: 2026-12-05T00:00:00.000Z
+  SNYK-PYTHON-ORJSON-24169316:
+    - '*':
+        reason: >-
+          orjson 3.13.0 is reached only through checkov's cloudsplaining
+          dependency, whose policy-sentry calls only orjson.loads, on its
+          bundled IAM definition and on local policy files, never
+          orjson.dumps; checkov in CI reads only this repository's files, and
+          no fixed orjson version exists. Accepted
+          2026-12-17, backlog item 783.
+        expires: 2027-03-17T00:00:00.000Z
+        created: 2026-12-17T00:00:00.000Z
+  SNYK-PYTHON-ORJSON-24223713:
+    - '*':
+        reason: >-
+          orjson 3.13.0 is reached only through checkov's cloudsplaining
+          dependency, whose policy-sentry calls only orjson.loads, on its
+          bundled IAM definition and on local policy files, never
+          orjson.dumps; checkov in CI reads only this repository's files, and
+          no fixed orjson version exists. Accepted
+          2026-12-17, backlog item 783.
+        expires: 2027-03-17T00:00:00.000Z
+        created: 2026-12-17T00:00:00.000Z
+  SNYK-PYTHON-ORJSON-24337611:
+    - '*':
+        reason: >-
+          orjson 3.13.0 is reached only through checkov's cloudsplaining
+          dependency, whose policy-sentry calls only orjson.loads, on its
+          bundled IAM definition and on local policy files, never
+          orjson.dumps; checkov in CI reads only this repository's files, and
+          no fixed orjson version exists. Accepted
+          2026-12-17, backlog item 783.
+        expires: 2027-03-17T00:00:00.000Z
+        created: 2026-12-17T00:00:00.000Z
