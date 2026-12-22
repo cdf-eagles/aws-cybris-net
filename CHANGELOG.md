@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-22
+  - zpool-status-exporter's `main` ruleset also requires its three smoke test jobs (`scripts/github-settings/zpool-status-exporter.conf`), which run the built exporter against a real ZFS pool on Linux and on two FreeBSD releases, so a change that fails there can no longer merge. Found internally from backlog item 821.
 - 2026-12-17
   - The Snyk job accepts SNYK-PYTHON-ORJSON-24169316, SNYK-PYTHON-ORJSON-24223713, and SNYK-PYTHON-ORJSON-24337611 until 2027-03-17: orjson 3.13.0, reached only through checkov's cloudsplaining and policy-sentry dependencies, has no fixed version, checkov 3.4.15 still requires the same chain, and checkov in CI parses only this repository's files with it. Found internally from backlog item 783.
   - packages' allowed actions add `vmactions/freebsd-vm`: its CI and Deploy workflows now build and test a FreeBSD pkg repository in a FreeBSD 15.1 virtual machine, and the pull request that added them stopped at start (`startup_failure`) because the action was not allowed. Found internally from backlog item 782.
