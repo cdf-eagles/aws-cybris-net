@@ -1,80 +1,65 @@
 # 40-sites/freebsd-images
 
 The download site of
-[freebsd-cloud-img](https://github.com/cdf-eagles/freebsd-cloud-img): the
-`freebsd-images` Simple Storage Service (S3) bucket that holds its page and
-monthly images, the CloudFront distribution in front of it, the AWS WAF web
-access control list (ACL) attached to the distribution, the CloudFront
-flat-rate Free plan that covers both, and the AWS Certificate Manager (ACM)
-certificate for `freebsd-images.cybris.net`.
+[freebsd-cloud-img](https://github.com/cdf-eagles/freebsd-cloud-img),
+<https://freebsd-images.cybris.net>: a private Simple Storage Service (S3)
+bucket behind CloudFront.
 
-Applied from a workstation with the engineer profile. State:
-`aws-cybris-net/40-sites-freebsd-images.tfstate`. The stack reads no other
-stack.
+- **Apply with:** the engineer profile, from a workstation; it reads no other
+  stack
+- **State:** `aws-cybris-net/40-sites-freebsd-images.tfstate`
 
-## Adoption
+## How it serves
 
-The bucket, its settings, the distribution, the web ACL, and the plan
-subscription existed before this stack and were adopted with `import` blocks
-on 2026-11-30 (11 imported, 1 added, 4 changed, 0 destroyed; the in-place
-changes were default tags and the lifecycle rule's explicit empty filter).
-The distribution and the web ACL keep the identifiers and names the console
-gave them, because renaming either replaces it. The subscription's Amazon
-Resource Name (ARN) carries the account ID, so the adoption run read it and
-passed it as a variable; the `import` blocks and that variable were removed
-once the state held the adopted resources.
-
-## Distribution
-
-The distribution serves `freebsd-images.cybris.net` with the ACM certificate,
-Transport Layer Security (TLS) 1.3 only (`TLSv1.3_2025`), which always uses
-CloudFront's hybrid post-quantum key exchange, Server Name Indication (SNI)
-only, IPv4 and IPv6, and HTTP redirected to HTTPS. It reads
-the bucket through the bucket's REST endpoint with origin access control
-(OAC), which signs each request; the bucket policy grants `s3:GetObject` to
-CloudFront for this distribution only. Responses carry the AWS managed
-`Managed-SecurityHeadersPolicy` headers, HTTP Strict Transport Security
-(HSTS) among them, and are cached with `Managed-CachingOptimized`; objects
-the publish workflows upload with `Cache-Control: no-cache` are revalidated
-on every request, and the images are invalidated after each upload.
-
-The bucket is private: all four public access block settings are on, and
-the policy allows only this distribution to read. A missing object reaches
-CloudFront as 403, because CloudFront may not list the bucket, so both 403
-and 404 show the site's `/error.html` with status 404. The bucket's S3
-website endpoint, the address the site had before, redirects every request
-to `https://freebsd-images.cybris.net`.
-
-The stack is planned by the Plan workflow with the other CI stacks; it is
-applied from a workstation.
+- **Bucket:** all public access is blocked. The bucket policy lets only this
+  distribution read, through origin access control. The bucket's old website
+  endpoint redirects to the site.
+- **Connections:** Hypertext Transfer Protocol (HTTP) redirects to HTTP Secure
+  (HTTPS), which accepts only Transport Layer Security (TLS) 1.3
+  (`TLSv1.3_2025`) and needs Server Name Indication (SNI).
+- **Caching:** objects uploaded with `Cache-Control: no-cache` are revalidated
+  on every request. The publish workflows invalidate the cache after each
+  upload.
+- **Errors:** a missing object reaches CloudFront as 403, so 403 and 404 both
+  show `/error.html` with status 404.
+- **Names:** do not rename the distribution's web access control list (ACL); a
+  rename replaces it.
 
 ## Plan
 
-A flat-rate plan covers exactly one distribution and one web ACL, so the web
-ACL is part of the plan and stays attached. The Free plan charges nothing and
-has no overage charges: past its monthly allowance of 1 million requests and
-100 GB, CloudFront may slow delivery but bills nothing. It allows only AWS
-managed response headers policies, not custom ones.
+The CloudFront flat-rate Free plan covers exactly one distribution and one web
+ACL, so the web ACL stays attached. Past 1 million requests or 100 GB a month,
+CloudFront may slow delivery but bills nothing. The plan allows only response
+headers policies managed by Amazon Web Services (AWS), not custom ones.
 
 ## Certificate
 
-The certificate is validated by a DNS record in the `cybris.net` zone, which
-is served by persephone.cybris.net and FreeDNS, not Route 53. The
-`certificate_validation_records` output gives the record; it goes into the
-zone through the `cybris/` root of the `infrastructure` repository.
-`aws_acm_certificate_validation` waits until ACM has seen that record, so on
-an empty account the certificate is created first (`tofu apply
--target=aws_acm_certificate.this`), the record is added to the zone, and the
-rest of the stack is applied afterwards.
+AWS Certificate Manager (ACM) validates the certificate by a Domain Name System
+(DNS) record in the `cybris.net` zone, which is not in Route 53. Add the record
+through the `cybris/` root of the `infrastructure` repository.
 
-The certificate's key is Elliptic Curve Digital Signature Algorithm (ECDSA)
-P-384 (`key_algorithm = "EC_secp384r1"`), which ACM issues and renews and
-CloudFront accepts for viewers. A change of key algorithm replaces the
-certificate: OpenTofu creates the new one, moves the distribution to it, and
-then deletes the old one. ACM gives every certificate for the same name in the
-same account the same validation record, so a replacement needs no change to
-the zone. The stack's Plan check refuses any plan that replaces a resource, so
-such a change is applied from its branch before the branch is pushed.
+On an empty account, in this order:
+
+1. Create the certificate and read its record:
+
+   ```sh
+   export AWS_PROFILE=cybris-engineer
+   tofu init
+   tofu apply -target=aws_acm_certificate.this
+   tofu output certificate_validation_records
+   ```
+
+2. Add the record to the zone.
+3. Apply the rest of the stack, which waits until ACM has seen the record:
+
+   ```sh
+   tofu apply
+   ```
+
+A changed `key_algorithm` replaces the certificate: OpenTofu creates the new
+one, moves the distribution to it, and deletes the old one. The validation
+record stays the same. The Plan check refuses any replacement, so apply such a
+change from its branch before pushing the branch.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements

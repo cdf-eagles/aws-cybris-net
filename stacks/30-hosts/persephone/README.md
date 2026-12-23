@@ -1,132 +1,96 @@
 # 30-hosts/persephone
 
 The host that serves public Domain Name System (DNS), Network Time Protocol
-(NTP), and web services: the instance and its root volume, the primary
-network interface, the two data-volume attachments, and the Elastic Internet
-Protocol (IP) address (EIP) association. Everything that existed was adopted
-with `import` blocks. The image and the user data serve the first boot of an
-instance only and every plan ignores them, so the instance is replaced only
-by an explicit `tofu apply -replace=aws_instance.this` in a rebuild window.
+(NTP), and web services: the instance and its root volume, the primary network
+interface, the data-volume attachments, the Elastic Internet Protocol (IP)
+address (EIP) association, and an alarm.
 
-Applied from a workstation with the engineer profile. State:
-`aws-cybris-net/30-hosts-persephone.tfstate`. The network, security group,
-key, address, and volumes come from `20-platform`, read through that stack's
-outputs. First applied 2026-10-05 (5 imported, 0 added, 2 changed, 0
-destroyed; the host's uptime was unchanged); the `import` blocks were
-removed once the state held the adopted resources.
+- **Apply with:** the engineer profile, from a workstation, after `10-account`
+  and `20-platform`, whose outputs this stack reads
+- **State:** `aws-cybris-net/30-hosts-persephone.tfstate`
 
-## Alarm
+Plans ignore changes to the image and the user data, which serve only the first
+boot. Only `tofu apply -replace=aws_instance.this`, in
+[a rebuild window](#the-rebuild-window), replaces the instance.
 
-`aws_cloudwatch_metric_alarm.status_check_failed` watches the
-`StatusCheckFailed` metric of the instance, which covers both the system and
-the instance status check. It takes the maximum over 300 seconds and enters
-`ALARM` when one of the last two periods is at or above 1. The alarm and the
-recovery both go to the `account-alerts` Simple Notification Service (SNS)
-topic of `10-account`, whose Amazon Resource Name (ARN) this stack reads from
-that stack's state, so `10-account` must be applied before this stack on an
-account that has neither.
-
-The instance carries the `ec2-persephone` instance profile from `10-account`,
-whose role has only `AmazonSSMManagedInstanceCore`, so Systems Manager Session
-Manager can reach the host; the host calls no other Amazon Web Services (AWS)
-application programming interface (API). Attaching or changing the profile is
-an in-place change that neither stops nor replaces the instance.
-
-## What changes on adoption
-
-- The primary interface takes one Internet Protocol version 6 (IPv6) address
-  from its subnet's /64, in place. The interface is adopted as its own
-  resource because the address count on the instance resource would replace
-  the instance. The host still needs its own configuration to use the
-  address; that is the job of the `cybris/` Ansible root in the `infrastructure`
-  repository.
-- Termination protection is switched on. The guard rails already deny
-  terminating anything tagged `Protected = true`, but that denial binds the
-  Identity Center sessions only; the instance flag binds everything.
-- The root volume gains `Backup = daily`, which puts it on the daily
-  snapshot schedule beside the data volumes, and `Protected = true`.
-- Tags: `Owner` becomes `infrastructure` and `CostCenter` goes, matching the
-  provider's `default_tags`.
-- The central processing unit (CPU) credit mode stays `unlimited` as found; at the host's load it never
-  bursts past its baseline, so it never bills.
+- **Alarm:** `StatusCheckFailed` covers the system and instance checks. It fires
+  when either of the last two 5-minute periods fails, and notifies the
+  `account-alerts` topic then and on recovery.
+- **Instance role:** `ec2-persephone` from `10-account`, for Systems Manager
+  Session Manager and its transcripts only. Changing the profile neither stops
+  nor replaces the instance.
+- **Termination protection:** the `Protected = true` guard rail binds only
+  Identity Center sessions; `disable_api_termination` binds everyone.
+- **Interface address:** set `ipv6_address_count` on the interface, never on the
+  instance, where it would replace the instance.
 
 ## Secrets and personal data
 
-`op.env` (ignored by git; copy `op.env.example`) supplies three values
-through 1Password references: the key pair name, because it carries an
-account name, and the name and user ID (UID) of the personal login account
-that the first boot creates. The three variables are sensitive and have no
-default; the Plan workflow reads the same values from repository secrets.
+Copy `op.env.example` to `op.env`, which git ignores, and fill in four 1Password
+references: the key pair name, and the name, user ID (UID), and group ID (GID)
+of the personal login account. The variables are sensitive and have no default.
+The Plan workflow reads the same values from repository secrets.
 
 ## User data
 
-`user_data.sh` runs once, as root, at the first boot of a new instance; the
-image's `ec2_configinit` runs it before `ec2_fetchkey` creates `ec2-user`.
-`templatefile()` fills in the login account's name, user ID (UID), and group ID (GID), the two data volumes' IDs from 20-platform, and `format_blank_data_volumes` as
-`yes` or `no`. In order, it:
+`user_data.sh` runs once, as root, at the first boot of a new instance. It:
 
-1. installs `python3` and `sudo` and gives `ec2-user` a sudo rule without a
-   password, so Ansible can connect and become root;
-2. sets `canmount=off` on the image's empty `zroot/home` and unmounts it, so
-   it cannot hide the home volume;
-3. waits up to five minutes for each data volume to attach, finding its disk
-   by the NVMe serial number, which is the volume ID without its dash, since
-   this stack attaches the volumes only after the instance is running;
-4. gives a volume the label `homedirs` or `apachedirs` and a UFS file system
-   (`gpart create -s gpt`, `gpart add -t freebsd-ufs -l <label>`,
-   `newfs -U`) only when `format_blank_data_volumes` is true and its disk is
-   blank: no partition table, no file system `fstyp` knows, and no GELI
-   metadata. A new EBS volume is not zero-filled, so the content itself is not
-   tested, and the variable is the safeguard: it is false by default and set
-   only for a rebuild whose volumes are new, as
-   `tofu apply -var format_blank_data_volumes=true`. A blank disk with the
-   variable false, or a disk that holds anything, is left untouched and logged, a label found on
-   another disk is logged and not mounted, and a format that stopped part way
-   is logged and left for a person;
-5. adds `/dev/gpt/homedirs` on `/home` and `/dev/gpt/apachedirs` on
-   `/usr/local/www/apache24` to `/etc/fstab`, preens each file system
-   (`fsck -p`), and mounts it; one that needs more than a preen is logged and
-   left unmounted for a person;
-6. creates the login account with its UID and a primary group with its GID, the
-   home `/home/<name>`, the shell `/bin/sh`, no password, and no other
-   group, unless the name or the number is taken; it creates the home
-   directory only when the volume has none and changes no existing file;
-7. creates `ec2-user` with the fixed IDs 1000:1000, in `wheel`, and hands
-   `/home/ec2-user` on the home volume to it when another ID owns it, so
-   `sshd` accepts the home; an existing `ec2-user` with other IDs is logged
-   as a failure.
+1. installs `python3` and `sudo`, and gives `ec2-user` a sudo rule without a
+   password, for Ansible
+2. unmounts the image's empty `zroot/home` and keeps it from mounting, so it
+   cannot hide the home volume
+3. waits up to five minutes for each data volume to attach
+4. mounts `/dev/gpt/homedirs` on `/home` and `/dev/gpt/apachedirs` on
+   `/usr/local/www/apache24`, after `fsck -p`
+5. creates the login account with its UID and GID, `/bin/sh`, no password, and
+   no other group, and changes nothing in a home that exists
+6. creates `ec2-user` as 1000:1000 in `wheel`, and gives it `/home/ec2-user`
+7. renumbers the image's `ssm-user` from 1001 to 9002 and gives it its files
 
-The login account's IDs must be from 500 to 999 and `ec2-user`'s are 1000:
-both stay below the 1001 upward that the image's own accounts take (its
-`ssm-user` is 1001), so no first boot finds them taken.
+It logs to `/var/log/user_data.log`, which ends with
+`user_data end <time>, <n> failure(s)`. A second run changes nothing. Anything
+it cannot do safely, such as a label on the wrong disk, a file system that needs
+more than a preen, a half-finished format, or a UID already taken, it logs and
+leaves for a person.
 
-Each step checks before it acts, so a second run changes nothing. The script
-logs to `/var/log/user_data.log`, ending with `user_data end <time>, <n>
-failure(s)`. Everything after the first boot is the job of the `cybris/` Ansible root in
-the `infrastructure` repository, the login account's password (`--tags user-config`), shell,
-and groups included. Because the image and the user data are in
-`ignore_changes`, editing either changes nothing until the next explicit
-replacement.
+**Formatting new volumes.** The script labels and formats a data volume only
+when `format_blank_data_volumes` is true and the disk has no partition table, no
+known file system, and no GELI metadata. It does not test the content itself, so
+the variable is the safeguard: it is false by default, and any other disk is
+left untouched and logged. **Set it only when the data volumes are new and
+empty**, by adding `-var format_blank_data_volumes=true` to the `tofu plan` of
+the first apply or of a rebuild. The script runs at the first boot only, so
+setting it later does nothing until the instance is next replaced.
 
-## First apply (done 2026-10-05; kept for a new account)
+The login account's UID and GID must be from 500 to 999, below `ec2-user` (1000)
+and the image's own accounts (1001 upward).
 
-Every command runs from this directory with `op.env` in place; `tofu` is the
-1Password wrapper from the repository README.
+Everything after the first boot, the login account's password
+(`--tags user-config`), shell, and groups included, belongs to the `cybris/`
+Ansible root of the `infrastructure` repository.
 
-1. **Plan and read it.** Expected, on this account's first apply: 5 to
-   import; 0 to add; 2 to change (the instance for termination protection
-   and tags, the interface for the IPv6 address and tags); **0 to destroy,
-   0 to replace**. A plan that offers to replace the instance means an
-   argument disagrees with what the account holds; fix the argument.
+## First apply on an empty account
+
+First do the [steps made by hand](../../../docs/rebuild.md#done-by-hand-before-an-apply),
+which include the image subscription and the key pair. Run every command from
+this directory with `op.env` in place; `tofu` is the
+[1Password wrapper](../../../docs/setup.md#1password-wrapper).
+
+1. **Plan and read it.** Expect additions only: **0 to destroy, 0 to replace**.
+   On a live account, a plan that replaces the instance means an argument
+   disagrees with what the account holds: fix the argument.
+
+   The variable lets the first boot format the new data volumes; leave it out if
+   they were restored from snapshots.
 
    ```sh
    export AWS_PROFILE=cybris-engineer
    tofu init
-   tofu plan -out tf.plan
+   tofu plan -var format_blank_data_volumes=true -out tf.plan
    tofu show tf.plan | grep -E "^Plan:|must be replaced|will be destroyed|Error"
    ```
 
-2. **Apply, then prove the host never noticed:**
+2. **Apply and check:**
 
    ```sh
    tofu apply tf.plan
@@ -136,49 +100,35 @@ Every command runs from this directory with `op.env` in place; `tofu` is the
    aws ec2 describe-instance-attribute --instance-id "$(tofu output -raw instance_id)" --attribute disableApiTermination --query DisableApiTermination.Value
    ```
 
-   The state is `running` with the original launch time, and the uptime on
-   the host itself is unchanged. The termination-protection read can trail
-   the apply by a few seconds; a plan run at once may still offer the
-   change, and the next one is clean.
-
-3. **Afterwards:** delete `imports.tf` and commit; the list below keeps the
-   identifiers.
-
-## What was imported
-
-| Resource | Identifier |
-|---|---|
-| `aws_instance.this` | `i-046f0e6673e45e6e5` |
-| `aws_network_interface.primary` | `eni-01cc33cc68b16c4cc` |
-| `aws_volume_attachment.data["home"]`, `["web"]` | `/dev/xvdbb:vol-00120fb20ff72e79c:i-046f0e6673e45e6e5`, `/dev/xvdbc:vol-0bf39b92006003b08:i-046f0e6673e45e6e5` |
-| `aws_eip_association.this` | `eipassoc-0059822721a6b7c84` |
+   The state is `running`; on a live account the launch time and the host's
+   uptime are unchanged. The termination-protection read can trail the apply by
+   a few seconds, so a plan run at once may still offer that change; the next
+   one is clean.
 
 ## The rebuild window
 
-A rebuild replaces the instance and its root volume and keeps everything
-else: the data volumes, the primary interface with its private and IPv6
-addresses, and the EIP association. It is applied from a workstation on the
-feature branch, because the Plan check refuses any replacement. The full
-procedure, with its captures and rollback, is kept in the internal runbook;
-in short:
+A rebuild replaces the instance and its root volume. It keeps the data volumes,
+the primary interface with its addresses, and the EIP association. Apply it from
+a workstation on the feature branch, because the Plan check refuses any
+replacement. The full procedure, with its captures and rollback, is in the
+internal runbook.
 
-1. **Lift protection** (`disable_api_termination = false`, `Protected` off
-   the instance's own tags only), plan, and apply: 0 to add, 1 to change, 0
-   to destroy.
-2. **First rebuild only:** switch the primary interface's attachment to
-   delete-on-termination off, so terminating the old instance keeps the
-   interface; later instances are launched on it with the flag already off.
+1. **Lift protection:** set `disable_api_termination = false` and take
+   `Protected` off the instance's own tags only. Plan and apply: 0 to add, 1 to
+   change, 0 to destroy.
+2. **Check that the interface survives.** If its attachment still has
+   delete-on-termination on, as on an instance not launched by this stack,
+   switch it off:
 
    ```sh
    aws ec2 modify-network-interface-attribute --network-interface-id <interface id> --attachment AttachmentId=<attachment id>,DeleteOnTermination=false
    ```
 
-3. **Keep the state that lives only on the root volume** by copying it to
-   the home volume, then stop the services and the instance, so the data
-   volumes are detached from a stopped host.
-4. **Replace**, always with `-replace`: a plan without it never rebuilds,
-   and a changed `instance_type` alone would stop and resize the old
-   instance in place.
+3. **Copy the state that lives only on the root volume** to the home volume.
+   Then stop the services and the instance, so the data volumes detach from a
+   stopped host.
+4. **Replace**, always with `-replace`. Without it a plan never rebuilds, and a
+   changed `instance_type` alone stops and resizes the old instance in place.
 
    ```sh
    tofu plan -replace=aws_instance.this -out tf.plan
@@ -186,14 +136,22 @@ in short:
    tofu apply tf.plan
    ```
 
-   Expected: 3 to add, 1 to change, 3 to destroy. The instance and the two
-   volume attachments are replaced and the alarm's instance dimension is
-   updated; a plan that touches the interface, the EIP association, the
-   volumes, or the address is wrong.
-5. **Prove the host and run the Ansible**, then restore protection, plan,
-   and apply (0 to add, 1 to change, 0 to destroy). The next plan shows no
-   changes, and the pull request's Plan check passes because nothing is
-   replaced against state.
+   Expect 3 to add, 1 to change, 3 to destroy: the instance and the two volume
+   attachments replaced, and the alarm's instance dimension updated. A plan that
+   touches the interface, the EIP association, the volumes, or the address is
+   wrong.
+5. **Prove the host and run the Ansible.** Then restore protection, plan, and
+   apply: 0 to add, 1 to change, 0 to destroy. The next plan shows no changes,
+   and the pull request's Plan check passes.
+
+## Adopted resources
+
+The identifiers adopted on 2026-10-05 are in git history. The instance and the
+data volumes have been replaced since.
+
+```sh
+git show 24f5032:stacks/30-hosts/persephone/README.md
+```
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
