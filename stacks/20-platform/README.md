@@ -1,101 +1,45 @@
 # 20-platform
 
-The network and the durable data every host depends on: the Virtual Private
-Cloud (VPC) with its six subnets, Internet gateway, and route tables, now
-dual-stack with an Amazon-provided Internet Protocol version 6 (IPv6) /56; the
-security group the hosts attach, one resource per rule, with IPv6 rules only
-for the services the host answers on IPv6 (Hypertext Transfer Protocol (HTTP),
-HTTP Secure (HTTPS), and Network Time Protocol (NTP)); the account's default
-Elastic Block Store (EBS) encryption key, set to the Amazon Web Services
-(AWS)-managed `aws/ebs` key, which also encrypts every volume; the Elastic Internet Protocol
-(IP) address (EIP) and its reverse record; the two data volumes; and the Data
-Lifecycle Manager (DLM) policy that snapshots them daily. Everything that
-existed is adopted with `import` blocks; nothing here is stopped, replaced, or
-deleted by an apply, except the five unused security-group rules removed on
-2026-10-10 and the customer Key Management Service (KMS) key and its alias,
-retired on 2026-12-07 (`CHANGELOG.md`).
+The network and the durable data that every host depends on.
 
-Applied from a workstation with the engineer profile. State:
-`aws-cybris-net/20-platform.tfstate`. The role DLM assumes comes from
-`10-account`, read through that stack's outputs; `10-account` reads nothing
-from this stack, so it applies first on an empty account. First applied 2026-10-05
-(36 imported, 12 added, 31 changed, 0 destroyed over two applies, see the
-note on the IPv6 egress rule below); the `import` blocks were removed once
-the state held the adopted resources.
+- **Apply with:** the engineer profile, from a workstation, after `10-account`,
+  whose Data Lifecycle Manager (DLM) role this stack reads
+- **State:** `aws-cybris-net/20-platform.tfstate`
 
-## What changes on adoption
+| Area | What it holds |
+|---|---|
+| Network | the Virtual Private Cloud (VPC), six subnets, gateways, and route tables, on Internet Protocol versions 4 (IPv4) and 6 (IPv6) |
+| Security group | one resource per rule. IPv6 is open only for Hypertext Transfer Protocol (HTTP), HTTP Secure (HTTPS), Network Time Protocol (NTP), and echo requests. Secure Shell (SSH) is open only to the IPv4 ranges in `ssh_source_cidrs` |
+| Encryption | the `aws/ebs` key, managed by Amazon Web Services (AWS), as the default for Elastic Block Store (EBS) and on every volume |
+| Address | the Elastic Internet Protocol (IP) address (EIP) and its reverse record |
+| Data | the `home` and `web` volumes, and the DLM policy that snapshots every volume tagged `Backup = daily` at 06:00 Coordinated Universal Time (UTC) and keeps seven |
 
-- The VPC gains an IPv6 /56, each subnet a /64 whose index is the subnet's
-  third octet (`10.1.1.0/24` pairs with `…:1::/64`, `10.1.42.0/24` with
-  `…:42::/64`), the public subnets assign IPv6 on launch, the public route
-  table routes `::/0` to the Internet gateway, and the main route table, which
-  the private subnets use, routes `::/0` to a new egress-only gateway. None of
-  this touches the running instance; its own IPv6 address is assigned in
-  `30-hosts`.
-- The security group gains an IPv6 rule for every public service (Domain
-  Name System (DNS) over Transmission Control Protocol (TCP) and User
-  Datagram Protocol (UDP), Hypertext Transfer Protocol (HTTP), HTTP Secure
-  (HTTPS), Network Time Protocol (NTP) over TCP and UDP, DNS over Transport
-  Layer Security (TLS)), an Internet Control Message Protocol version 6
-  (ICMPv6) echo rule, and an IPv6 egress rule. Secure Shell (SSH) stays
-  Internet Protocol version 4 (IPv4)-only from the home
-  Internet service provider's ranges until every host is in the tailnet.
-  Rule descriptions are rewritten; the rules themselves are unchanged.
-- The VPC's own `default` security group, attached to nothing, is adopted
-  with no rules, which removes the one egress rule it was created with.
-- When the VPC receives its IPv6 block, AWS adds an all-IPv6 egress rule to
-  every group that already allows all IPv4 egress. On the hosts' group that
-  rule is adopted as the IPv6 egress rule; on the `default` group the next
-  plan removes it.
-- Tags: `Owner` becomes `infrastructure` and `CostCenter` goes, matching the
-  provider's `default_tags`; `Protected = true` lands on the VPC, the EIP,
-  the key, and the volumes, which is what the guard rails in `10-account`
-  key on; `Backup = daily` lands on the volumes, which is what the DLM policy
-  keys on.
-- The reverse record of the EIP, set by a `local-exec` provisioner in the
-  previous repository, is adopted as `aws_eip_domain_name`.
+`30-hosts/persephone` holds the instance, its root volume, the volume
+attachments, and the EIP association. AWS's default network access control list
+and Dynamic Host Configuration Protocol (DHCP) options, and the key pairs, are
+not managed in code.
 
-## First apply (done 2026-10-05; kept for a new account)
+A volume's key cannot change in place: a changed `kms_key_id` plans a
+replacement, which `prevent_destroy` refuses.
 
-Every command runs from this directory; `tofu` is the 1Password wrapper from
-the repository README (this stack reads no `op.env`).
+## First apply on an empty account
 
-1. **Apply `10-account` first, as administrator**, so the DLM role and the
-   Identity and Access Management (IAM) `iam:PassRole` grant exist before this stack passes the role. Expected: 1
-   role, 1 policy attachment, 1 policy version; 0 to destroy.
+Run every command from this directory. `tofu` is the
+[1Password wrapper](../../docs/setup.md#1password-wrapper); this stack has no
+`op.env`.
 
-   ```sh
-   export AWS_PROFILE=cybris
-   cd ../10-account
-   tofu plan -out tf.plan
-   tofu show tf.plan | grep -E "^Plan:|must be replaced|will be destroyed"
-   tofu apply tf.plan
-   cd ../20-platform
-   ```
+1. **Apply [`10-account`](../10-account/README.md#first-apply-on-an-empty-account)
+   first**, as administrator. It creates the DLM role and the engineer's
+   permission to pass it.
 
-2. **Switch to the engineer profile** and delete the duplicate security
-   group `default-vpc-cybris-net-sg`, which carries the same rules as
-   `default-instance-sg` and is attached to nothing. It is deleted by hand
-   because this repository never plans a destroy, and it is not adopted
-   because adopting it would only be a step toward destroying it.
+2. **Switch to the engineer profile:**
 
    ```sh
    export AWS_PROFILE=cybris-engineer
    aws sso login --profile cybris-engineer
-   aws ec2 describe-network-interfaces --filters Name=group-id,Values=sg-06060062ed0b90917 --query 'NetworkInterfaces[].NetworkInterfaceId'
-   aws ec2 delete-security-group --group-id sg-06060062ed0b90917
    ```
 
-   The first query must print `[]`; if it does not, stop.
-
-3. **Plan and read it.** Expected, on this account's first apply: 35 to
-   import; 13 to add (the egress-only gateway, two IPv6 routes, nine IPv6
-   security-group rules, the DLM policy); in-place updates for the IPv6
-   blocks, the tags, the rule descriptions, and the default group's egress
-   rule; **0 to destroy, 0 to replace**. The default route table is imported
-   by the VPC ID, which is how that resource identifies itself; the reverse
-   record carries its trailing dot; the key policy carries the `Id` the
-   account already holds, so neither shows a change.
+3. **Plan and read it.** Expect additions only: **0 to destroy, 0 to replace**.
 
    ```sh
    tofu init
@@ -103,7 +47,7 @@ the repository README (this stack reads no `op.env`).
    tofu show tf.plan | grep -E "^Plan:|must be replaced|will be destroyed"
    ```
 
-4. **Apply, then prove nothing moved:**
+4. **Apply and check:**
 
    ```sh
    tofu apply tf.plan
@@ -114,69 +58,32 @@ the repository README (this stack reads no `op.env`).
    aws dlm get-lifecycle-policies --query 'Policies[].State'
    ```
 
-   The volumes stay `attached`, the address stays associated, and the first
-   DLM snapshot appears after 06:00 Coordinated Universal Time (UTC) the next
-   day.
+   The plan exits 0. The volumes and the address stay unattached until
+   `30-hosts/persephone` is applied; on a live account they must stay
+   `attached` and associated. The first snapshot appears after 06:00 UTC the
+   next day.
 
-5. **Afterwards:** delete `imports.tf` and commit; the list below keeps the
-   identifiers. On this account the first apply stopped at the IPv6 egress
-   rule, which AWS had already created when the VPC gained its block; an
-   `import` block for that rule and a second apply (1 imported, 2 changed)
-   finished the adoption.
+If the apply stops because AWS already created the security group's IPv6 egress
+rule, add an `import` block for that rule and apply again.
 
-## What was imported
+## Retired customer key
 
-| Resource | Identifier |
-|---|---|
-| `aws_vpc.this` | `vpc-0a8f8c901d76ddc0a` |
-| `aws_subnet.public["a"]`, `["b"]`, `["c"]` | `subnet-0d8509b64041b4a04`, `subnet-081a3d5827a970a05`, `subnet-0d3e43fa9bdc13099` |
-| `aws_subnet.private["a"]`, `["b"]`, `["c"]` | `subnet-0d2143d3700e01544`, `subnet-03bd8226e9992b8a9`, `subnet-0eab8531e16d74a3a` |
-| `aws_internet_gateway.this` | `igw-098e216bbd4aaaa3c` |
-| `aws_route_table.public`, its default route, and three associations | `rtb-0fcd295e0d46426c2` |
-| `aws_default_route_table.private` | `vpc-0a8f8c901d76ddc0a` (the VPC; the table is `rtb-06bacf40792e5d15d`) |
-| `aws_security_group.instance` and its 13 rules, plus the IPv6 egress rule AWS added | `sg-06944d97f3ccd432c`, rule IDs from `describe-security-group-rules` |
-| `aws_default_security_group.this` | `sg-00db20189e9817986` |
-| `aws_kms_key.persephone`, `aws_kms_alias.persephone` (removed 2026-12-07) | `ac75f350-ad25-479c-99e2-d9bb78e3e1bf`, `alias/persephone-kms-key` |
-| `aws_eip.persephone`, `aws_eip_domain_name.persephone` | `eipalloc-08226c5c3ed6579f4` |
-| `aws_ebs_volume.data["home"]`, `["web"]` | `vol-00120fb20ff72e79c`, `vol-0bf39b92006003b08` |
+The customer Key Management Service (KMS) key was scheduled for deletion on
+2026-12-07 with a 30-day wait. Until that ends, these commands bring it back:
 
-## Moving the volumes to the AWS-managed key
+```sh
+aws kms cancel-key-deletion --key-id ac75f350-ad25-479c-99e2-d9bb78e3e1bf
+aws kms enable-key --key-id ac75f350-ad25-479c-99e2-d9bb78e3e1bf
+```
 
-An EBS volume's key cannot change in place, so the data volumes and the root
-volume (`30-hosts/persephone`) moved to `aws/ebs` by a stop of the instance:
-each volume was snapshotted, a new volume was created from the snapshot with
-`aws/ebs`, the new volumes were attached at the same device names, and the
-state of `aws_ebs_volume.data` and `aws_volume_attachment.data` was moved to
-them with `tofu state rm` and `tofu import`, because `prevent_destroy` blocks
-the replacement a plan would otherwise make. The root volume needs no state
-move: the instance reads it at its device name, and its `kms_key_id` comes
-from this stack's `kms_key_arn` output. The old volumes stayed detached, with
-`Protected = true` and no `Backup` tag, while the move soaked (2026-11-30 to
-2026-12-07).
+## Adopted resources
 
-## Retiring the customer key
+The identifiers adopted on 2026-10-05 are in git history. The volumes and the
+key have been replaced since.
 
-Once the move had soaked, the customer key encrypted nothing in use: the three
-old volumes, their daily snapshots from before the move, and the snapshots the
-move itself took. Those are outside OpenTofu (the state moved to the new
-volumes, and Data Lifecycle Manager stops deleting a volume's snapshots once
-the volume loses its `Backup` tag), so they were deleted by hand first. The
-key and its alias were then removed from this stack, and its apply scheduled
-the key's deletion with the KMS default waiting period of 30 days; until that
-ends, `aws kms cancel-key-deletion` followed by `aws kms enable-key` brings the
-key back. The guard rails in `10-account` deny `kms:ScheduleKeyDeletion` and
-`ec2:DeleteVolume` on any resource tagged `Protected = true`, so that tag came
-off the key and the old volumes just before each was deleted.
-
-## Not managed here
-
-The default network access control list and Dynamic Host Configuration
-Protocol (DHCP) option set stay as AWS
-created them. The three key pairs stay until the rebuild decides which one
-survives. The manual snapshot set taken before the migration is outside the
-DLM policy and is deleted by hand when the migration is complete. The
-instance, its root volume, the volume attachments, and the EIP association
-are `30-hosts/persephone`.
+```sh
+git show 24f5032:stacks/20-platform/README.md
+```
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements

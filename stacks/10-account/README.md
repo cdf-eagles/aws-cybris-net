@@ -1,88 +1,75 @@
 # 10-account
 
-The account's identity, audit, and alerting baseline: Identity and Access
-Management (IAM) Identity Center groups, permission sets, and assignments;
-the OpenID Connect (OIDC) provider and the roles GitHub Actions assumes;
-the role Data Lifecycle Manager (DLM) assumes for the snapshot policy in
-`20-platform`; the `ec2-persephone` instance role and profile (Systems Manager
-Session Manager only) that `30-hosts/persephone` attaches, and the Session
-Manager preferences that keep every session's transcript in the logs bucket
-under `session-manager/` and encrypt the session stream with the
-`alias/session-manager` key;
-CloudTrail; GuardDuty; Amazon Web Services (AWS) Config (adopted); IAM Access Analyzer; the Simple
-Notification Service (SNS) topic that budget and GuardDuty alerts publish to;
-the cost budget (adopted); the daily Savings Plans utilization budget; the
-Cost Anomaly Detection monitor and its
-subscription (adopted); the alternate contacts; the password policy
-(adopted); Elastic Block Store (EBS) encryption by default (adopted; the
-default key is set by `20-platform`, beside the key); and
-the Simple Storage Service (S3) bucket `cybris-soundwave-restic` that holds
-the restic backups of soundwave.sleem.net, with the IAM user
-`restic-soundwave` that may use only that bucket, and its $2 monthly budget;
-and the Systems Manager (SSM) Parameter Store parameter that holds the
-SonarCloud token for continuous integration (CI) analyses, with the role
-that reads it.
+The account's identity, audit, and alerting baseline.
 
-Applied from a workstation with the administrator profile, never from CI. State: `aws-cybris-net/10-account.tfstate`.
-First applied 2026-10-05 (17 imported, 67 added, 5 changed, 0 destroyed);
-the `import` blocks were removed once the state held the adopted resources.
+- **Apply with:** the administrator profile, from a workstation, never from
+  continuous integration (CI)
+- **State:** `aws-cybris-net/10-account.tfstate`
+
+| Area | What it holds |
+|---|---|
+| People | Identity and Access Management (IAM) Identity Center groups, permission sets, and assignments; the password policy |
+| GitHub Actions | the OpenID Connect (OIDC) provider and the roles that workflows assume |
+| Service roles | `dlm-snapshots` for the Data Lifecycle Manager (DLM) policy in `20-platform`; the `ec2-persephone` role and profile for `30-hosts/persephone` |
+| Session Manager | transcripts to the logs bucket under `session-manager/`; the session stream encrypted with `alias/session-manager` |
+| Audit | CloudTrail, GuardDuty, Amazon Web Services (AWS) Config, and IAM Access Analyzer |
+| Alerts | the `account-alerts` Simple Notification Service (SNS) topic, budgets, Cost Anomaly Detection, and alternate contacts |
+| Storage | Elastic Block Store (EBS) encryption by default (`20-platform` sets the key); the restic backup bucket and its IAM user |
+| Secrets | the SonarCloud token in Systems Manager Parameter Store |
+
+Not managed here: the Config rules and the Savings Plan, both made by hand.
 
 ## Permission sets
 
-| Set | Group | Managed policy | Added | Session |
+| Set | Group | Managed policy | Added to the guard rails | Session |
 |---|---|---|---|---|
-| AdministratorAccess | administrators | AdministratorAccess | guard rails | 1 h |
-| EngineerLead | engineers | PowerUserAccess | `EngineerLead` customer-managed policy (role reads, `PassRole` on `ec2-*` and on the `dlm-snapshots` role, no state-version deletion, no Identity Center writes), guard rails | 8 h |
-| ReadOnly | read-only | ReadOnlyAccess | guard rails, a deny on decrypting the SonarCloud token, and reading CloudFront flat-rate plans | 8 h |
-| BillingAccess | billing | job-function/Billing | guard rails plus the Cost Anomaly Detection read, create, and update actions (no deletes) | 4 h |
+| AdministratorAccess | administrators | AdministratorAccess | nothing | 1 h |
+| EngineerLead | engineers | PowerUserAccess | the `EngineerLead` policy: role reads, `PassRole` on `ec2-*` and `dlm-snapshots`, no state-version deletion, no Identity Center writes | 8 h |
+| ReadOnly | read-only | ReadOnlyAccess | no decryption of the SonarCloud token; reading CloudFront flat-rate plans | 8 h |
+| BillingAccess | billing | job-function/Billing | Cost Anomaly Detection read, create, and update, but no delete | 4 h |
 
-The guard rails are one inline policy on every set: allow the two `signin`
-actions the AWS MCP connector needs to open a session (nothing short of
-AdministratorAccess grants them); deny every request
-outside the allowed regions (`us-east-1`, `us-east-2`, `us-west-2`, chosen
-for a later high-availability design) except to global services; deny stopping or deleting
-CloudTrail, GuardDuty, Config, and Access Analyzer; deny terminating or
-deleting anything tagged `Protected = true` (instances, volumes, addresses,
-Virtual Private Clouds (VPCs), Key Management Service (KMS) keys); deny deleting the state, log, and restic backup buckets; deny leaving the
-organization or closing the account. An administrator who needs one of those
-actions edits this stack, which is the point.
+The guard rails are one inline policy on every set. They allow the two `signin`
+actions that the AWS Model Context Protocol (MCP) connector needs, and deny:
+
+- requests outside `us-east-1`, `us-east-2`, and `us-west-2`, except to global
+  services
+- stopping or deleting CloudTrail, GuardDuty, or Config, and deleting Access
+  Analyzer
+- terminating, deleting, or releasing instances, volumes, addresses, and Virtual
+  Private Clouds (VPCs) tagged `Protected = true`, and deleting or disabling Key
+  Management Service (KMS) keys with that tag
+- deleting the state, log, and restic backup buckets
+- leaving the organization or closing the account
+
+An administrator who needs one of those actions edits this stack first.
 
 ## Secrets and personal data
 
-`op.env` (ignored by git; copy `op.env.example`) supplies the administrator's
-Identity Center user name, the alert address, and the alternate contacts'
-name, title, and phone number through 1Password references. None of these
-appear in code or state outputs. It also supplies the SonarCloud token, which
-is a credential: see "SonarCloud token for CI analyses".
+Copy `op.env.example` to `op.env`, which git ignores, and fill in the 1Password
+references: the administrator's Identity Center user name, the alert address,
+the alternate contacts' name, title, and phone number, and the SonarCloud token.
+None of them appears in code or outputs.
 
 ## First administrator sign-in on an empty account
 
-A new Identity Center instance holds no permission set, and this stack is
-what creates `AdministratorAccess`, which the `cybris` profile uses to apply
-`00-bootstrap` and this stack. The first sign-in therefore comes from a
-permission set made by hand, which this stack's first apply adopts with
-`import` blocks, as the 2026-10-05 apply adopted the set that already
-existed. The account's root user is not used: it would need access keys,
-which the no-access-key rule forbids. Decided 2026-11-10 (backlog item 526).
+A new Identity Center instance has no permission set, and this stack creates
+`AdministratorAccess`. Make that set by hand for the first sign-in; the first
+apply adopts it. Do not use the root user, which would need access keys.
 
-1. **Make the set by hand**, in the console, in `us-east-1`, after the
-   instance and the administrator user exist: IAM Identity Center,
-   Permission sets, Create permission set, Predefined permission set,
-   `AdministratorAccess`. Keep the name `AdministratorAccess` exactly, since
-   a different name makes the plan replace the set; set the description to
-   `Administrator Access` and the session duration to 1 hour, which is what
-   `identity-center.tf` declares. Then AWS accounts, select the account,
-   Assign users or groups, Users, the administrator user, the set. Only the
-   user can be assigned: the groups do not exist until this stack creates
-   them.
+1. **Make the set** in the console, in `us-east-1`, after the instance and the
+   administrator user exist:
+   - IAM Identity Center, Permission sets, Create permission set, Predefined
+     permission set, `AdministratorAccess`.
+   - Name: exactly `AdministratorAccess`; another name makes the plan replace
+     the set. Description: `Administrator Access`. Session duration: 1 hour.
+   - AWS accounts, select the account, Assign users or groups, Users, the
+     administrator user, the set. The groups do not exist yet.
 
-2. **Sign in** with the `cybris` profile, configured as the repository
-   README describes, and apply `00-bootstrap` (root README, "Creating the
-   state bucket from nothing").
+2. **Sign in** with the [`cybris` profile](../../docs/setup.md#aws-profiles) and
+   apply `00-bootstrap`
+   ([steps](../../docs/rebuild.md#creating-the-state-bucket-from-nothing)).
 
-3. **Adopt the set in the first apply.** Before the first plan of this
-   stack, and after the steps in "First apply: the order matters" below that
-   apply to a new account, create `imports.tf` here with this content:
+3. **Create `imports.tf` here** before this stack's first plan:
 
    ```hcl
    # First apply on an empty account only; delete after the apply.
@@ -102,20 +89,10 @@ which the no-access-key rule forbids. Decided 2026-11-10 (backlog item 526).
    }
    ```
 
-   The set and its managed policy attachment are both imported, because the
-   predefined set arrives with the `AdministratorAccess` managed policy
-   attached, and an attachment that exists but is not imported would be
-   created again and fail. The identifiers are read from the instance by the
-   set's name, so nothing account-specific is typed or committed. The plan
-   must show `2 to import` and **0 to destroy, 0 to replace**; the set may
-   take an in-place update (its tags, and any field typed differently in the
-   console). A `replace` on the set means its name differs: rename it in the
-   console, never the code.
+4. **Do the [first apply](#first-apply-on-an-empty-account).**
 
-4. **After the apply**, sign out and in again, then remove the hand-made
-   assignment of the set to the user, since the `administrators` group now
-   holds the same set and the stack manages only group assignments. Delete
-   `imports.tf` in the commit that records the apply.
+5. **Remove the hand-made assignment** of the set to the user; the
+   `administrators` group now holds the set.
 
    ```sh
    instance=$(aws sso-admin list-instances --query 'Instances[0].InstanceArn' --output text)
@@ -126,56 +103,31 @@ which the no-access-key rule forbids. Decided 2026-11-10 (backlog item 526).
    aws sso-admin delete-account-assignment --instance-arn "$instance" --target-id "$account" --target-type AWS_ACCOUNT --permission-set-arn "$set" --principal-type USER --principal-id "$user"
    ```
 
-   The listing shows `GROUP` and `USER` before the delete and `GROUP` alone
-   when run again afterwards, and `aws sts get-caller-identity --profile
-   cybris` still answers after a fresh `aws sso login --profile cybris`.
+   The listing shows `GROUP` and `USER` before the delete, and `GROUP` alone
+   when run again. After a fresh `aws sso login --profile cybris`,
+   `aws sts get-caller-identity --profile cybris` still answers.
 
-Proved 2026-11-19 on this account, with the ReadOnly profile and the block
-above taken from this README: a plan against an empty local state, with the
-live `AdministratorAccess` set standing in for the hand-made one, read `2 to
-import, 109 to add, 0 to change, 0 to destroy`, both imported addresses
-named; a plan against the real state with the same file and
-`-refresh=false` read no changes, so the blocks are inert on a live
-account.
+6. **Delete `imports.tf`** in the commit that records the apply.
 
-## First apply: the order matters (done 2026-10-05; kept for a new account)
+## First apply on an empty account
 
-Every command runs from this directory with `AWS_PROFILE=cybris` exported and
-`op.env` in place; `tofu` is the 1Password wrapper from the repository README.
+Run every command from this directory with `AWS_PROFILE=cybris` exported,
+`op.env` in place, and `tofu` as the
+[1Password wrapper](../../docs/setup.md#1password-wrapper).
 
-1. **This account only (skip on a new account): detach the seven redundant managed policies** from the existing
-   `AdministratorAccess` permission set, so the plan adopts it without a
-   change it cannot express. Then provision the set so the account sees it.
+1. **Delete the default VPCs** in every region first; the guard rails block the
+   other regions afterwards. The script leaves any VPC that has a network
+   interface.
 
    ```sh
-   instance=$(aws sso-admin list-instances --query 'Instances[0].InstanceArn' --output text)
-   set=$(aws sso-admin list-permission-sets --instance-arn "$instance" --query 'PermissionSets[0]' --output text)
-   for policy in \
-     arn:aws:iam::aws:policy/AWSAccountManagementFullAccess \
-     arn:aws:iam::aws:policy/AWSBillingConductorFullAccess \
-     arn:aws:iam::aws:policy/AWSConfigUserAccess \
-     arn:aws:iam::aws:policy/CostOptimizationHubAdminAccess \
-     arn:aws:iam::aws:policy/job-function/Billing \
-     arn:aws:iam::aws:policy/service-role/AWSCostAndUsageReportAutomationPolicy \
-     arn:aws:iam::aws:policy/service-role/AWS_ConfigRole; do
-     aws sso-admin detach-managed-policy-from-permission-set --instance-arn "$instance" --permission-set-arn "$set" --managed-policy-arn "$policy"
-   done
-   aws sso-admin provision-permission-set --instance-arn "$instance" --permission-set-arn "$set" --target-type ALL_PROVISIONED_ACCOUNTS
+   sh ../../scripts/delete-default-vpcs.sh            # list
+   sh ../../scripts/delete-default-vpcs.sh --apply    # delete
    ```
 
-2. **Delete the default VPCs** in every region before the region deny
-   exists, because afterwards no permission set can reach the regions
-   outside the allowed three.
-   `sh ../../scripts/delete-default-vpcs.sh` lists them; `--apply` deletes
-   those with no network interface attached. (The 16 on this account went
-   on 2026-10-05.)
-
-3. **Plan and read it.** Expected, on this account's first apply: 17 to import; adds for everything new
-   (groups, permission sets, policies, OIDC, CloudTrail and its bucket,
-   GuardDuty, Access Analyzer, SNS, alternate contacts, lifecycle rules);
-   in-place updates for the administrator set's session length, the Config
-   bucket's default encryption (KMS to Simple Storage Service (S3)-managed keys, SSE-S3), tags, and the EBS default
-   key; **0 to destroy, 0 to replace**.
+2. **Plan and read it.** Expect `2 to import` (the hand-made set and its policy
+   attachment), additions for the rest, and **0 to destroy, 0 to replace**. The
+   set may take an in-place update. If the plan replaces the set, its name
+   differs: rename it in the console, never in the code.
 
    ```sh
    tofu init
@@ -183,8 +135,8 @@ Every command runs from this directory with `AWS_PROFILE=cybris` exported and
    tofu show tf.plan
    ```
 
-4. **Apply**, then confirm the SNS subscription from the mail it sends, sign
-   out and in again so the new session length applies, and check:
+3. **Apply**, confirm the SNS subscription from the mail it sends, sign out and
+   in again so the new session length applies, and check:
 
    ```sh
    tofu apply tf.plan
@@ -197,106 +149,61 @@ Every command runs from this directory with `AWS_PROFILE=cybris` exported and
    aws sns list-subscriptions-by-topic --topic-arn "$(tofu output -raw account_alerts_topic_arn)" --query 'Subscriptions[].SubscriptionArn'
    ```
 
-5. **Afterwards, by hand and in this order:** switch the old repositories'
-   credentials path off (`tf-cybris-user`'s keys, group, and the unused
-   `AdministratorAccess` IAM role, one week apart per key); schedule deletion
-   of the three KMS keys nothing references any more
-   (`terraform-s3-encryption-key`, `cybris-aws-config-key`,
-   `cybris-default-ebs-encryption-key`, 30-day window); disable Security Hub
-   once GuardDuty has produced its first findings.
+## Cost alerts
 
-## Cost Anomaly Detection
+All of them mail `alert_email`.
 
-The monitor `Default-Services-Monitor` (a per-service dimensional monitor)
-and its daily email subscription were created by hand in 2023 and are
-adopted with `import` blocks in `imports.tf`, whose identifiers are the
-monitor and subscription Amazon Resource Names (ARNs) with the account ID
-read from `aws_caller_identity`. The subscription's threshold changes from
-an impact of at least $100 and at least 40 percent to at least $5 or at
-least 20 percent, so that an account that spends about $60 a month can be
-alerted. The expected plan is 2 to import, 0 to add, 2 to change (the
-subscription's threshold, and tags on both), **0 to destroy, 0 to replace**.
-Delete `imports.tf` in the commit that records the apply.
+| Alert | Fires when |
+|---|---|
+| `Cybris.Net Budget` | the month's cost passes 85 or 100 percent of `budget_limit_usd`, or is forecast to pass 100 percent |
+| `Restic backups (soundwave)` | costs tagged `Backup = soundwave-restic` pass $2 a month, actual or forecast |
+| `Savings Plans utilization` | a day's utilization falls below 80 percent |
+| Cost Anomaly Detection | an anomaly reaches at least $5 **and** at least 20 percent |
 
-On a near-zero baseline that OR pair alerted daily on anomalies of a few
-cents, so since 2026-10-12 the threshold is at least $5 **and** at least 20
-percent. The `job-function/Billing` managed policy grants no Cost Anomaly
-Detection writes, so BillingAccess's inline policy is the guard rails plus
-the anomaly read, create, and update actions; deleting a monitor or a
-subscription stays with AdministratorAccess.
-
-## Savings Plans utilization
-
-The account holds a 1-year, no-upfront Amazon Elastic Compute Cloud (EC2)
-Instance Savings Plan for the `t3a` family in us-east-1, sized to persephone's `t3a.medium`. It is bought
-by hand in the Billing and Cost Management console; OpenTofu does not manage
-Savings Plans purchases. The budget `Savings Plans utilization` resets daily
-and emails `alert_email` when a day's utilization of the account's Savings
-Plans falls below 80 percent, which happens when persephone stops for several
-hours or leaves the `t3a` family. Savings Plans utilization data can take up
-to 48 hours to appear, so the alert trails the day it reports on.
+The Savings Plan is a 1-year, no-upfront Amazon Elastic Compute Cloud (EC2)
+Instance Savings Plan for the `t3a` family in `us-east-1`, sized to persephone's
+`t3a.medium`. Its alert fires when persephone stops for several hours or leaves
+that family, up to 48 hours late.
 
 ## Restic backups of soundwave
 
-`cybris-soundwave-restic` takes restic backups from soundwave.sleem.net. It
-is private, versioned, and encrypted with SSE-S3 (server-side encryption
-with S3-managed keys). Current objects never expire, because restic prunes
-its own repository; a deleted or overwritten object is kept as a noncurrent
-version for 30 days, and expired delete markers and incomplete multipart
-uploads are cleaned up.
+`cybris-soundwave-restic` is private, versioned, and encrypted with keys managed by
+Simple Storage Service (S3). Restic prunes its own repository, so current
+objects never expire. Deleted and overwritten objects stay recoverable for 30
+days.
 
-The IAM user `restic-soundwave` (path `/service/`) is the account's only IAM
-user, an exception to the no-access-key rule decided 2026-10-30. Its policy
-sits on the group `restic-backup`: list the bucket, and get, put, and delete
-its objects, nothing else, with an explicit deny on deleting object versions
-and on changing the bucket's versioning, lifecycle, or policy. An
-administrator creates the access key outside OpenTofu, so it never reaches
-state, and keeps it in 1Password:
+`restic-soundwave` is the account's only IAM user and the one exception to the
+no-access-key rule. It can list the bucket and get, put, and delete its objects.
+It cannot delete object versions or change the bucket's versioning, lifecycle,
+or policy. An administrator creates its key outside OpenTofu, so that it never
+reaches state, and keeps it in 1Password:
 
 ```sh
 aws iam create-access-key --user-name restic-soundwave
 ```
 
-The budget `Restic backups (soundwave)` alerts at $2 a month, actual or
-forecast, on costs tagged `Backup = soundwave-restic`; this stack activates
-`Backup` as a cost allocation tag so that the budget can filter on it.
-
 ## SonarCloud token for CI analyses
 
-The public repositories in `local.sonarcloud_repositories` (mcp-allowlist-proxy,
-py-findbig, and zpool-status-exporter) send their test coverage to SonarCloud
-from CI instead of SonarCloud's automatic analysis, decided 2026-11-15. Each
-analysis reads one SonarCloud user token from the SecureString standard
-parameter `/ci/sonarcloud/token`, encrypted with the AWS-managed `aws/ssm`
-key, through the role `gha-sonarcloud-scan`, which trusts only pull requests
-and `main` of those repositories and may only read that parameter.
+The repositories in `local.sonarcloud_repositories` send test coverage to
+SonarCloud from CI. They read one user token from the encrypted parameter
+`/ci/sonarcloud/token` through the role `gha-sonarcloud-scan`, which trusts only
+their pull requests and `main`, and can read only that parameter.
 
-The token lives in 1Password as the API Credential item `SonarCloud CI token`
-in the Personal vault, tagged `home infrastructure`, with the token's expiry
-set on the item as its rotation reminder. `op.env` passes it in
-`TF_VAR_sonarcloud_token`, an ephemeral variable that feeds the parameter's
-write-only `value_wo` attribute, so neither the plan nor the state holds it.
-Every plan of this stack therefore reads the item. To rotate: make a new
-token in SonarCloud, replace the credential and the expiry on the item, raise
-`local.sonarcloud_token_version` in `locals.tf`, and apply.
-
-The `aws/ssm` key policy lets any principal in the account decrypt through
-Systems Manager, and ReadOnlyAccess allows every parameter read, so the
-ReadOnly permission set and the Plan role are denied `kms:Decrypt` whenever
-the encryption context names this parameter; that covers every read action.
-AdministratorAccess and EngineerLead can still read it.
-
-Each repository holds the role's Amazon Resource Name (ARN), the
-`gha_sonarcloud_scan_role_arn` output, as the repository secret
-`AWS_SONARCLOUD_ROLE_ARN` (it carries the account ID). Dependabot and fork
-pull requests receive no OpenID Connect token, so their CI skips the analysis
-and `main` is analysed after the merge.
-
-## Not managed here
-
-The 25 Config rules created by hand stay as they are; a conformance pack
-replaces them in a later change. Security Hub is disabled by hand rather
-than destroyed by code. The CI apply role arrives with the Apply workflow.
+- **Source:** the 1Password API Credential item `SonarCloud CI token` in the
+  Personal vault, with the token's expiry set on it. Every plan of this stack
+  reads the item through `op.env`; neither the plan nor the state holds the
+  token.
+- **Rotate:** make a new token in SonarCloud, replace the credential and the
+  expiry on the item, raise `local.sonarcloud_token_version` in `locals.tf`, and
+  apply.
+- **Who can read it:** the scan role, AdministratorAccess, and EngineerLead. The
+  ReadOnly set and the Plan role are denied its decryption.
+- **Repository secret:** each repository holds the
+  `gha_sonarcloud_scan_role_arn` output as `AWS_SONARCLOUD_ROLE_ARN`
+  ([how to set it](../../docs/rebuild.md#done-by-hand-before-an-apply)). It
+  carries the account ID.
+- **Skipped runs:** Dependabot and fork pull requests get no OIDC token, so
+  their CI skips the analysis and `main` is analyzed after the merge.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements

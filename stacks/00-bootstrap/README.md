@@ -1,13 +1,11 @@
 # 00-bootstrap
 
-Adopts and protects the Simple Storage Service (S3) bucket that stores the
-state of every stack, this one included, under
-`aws-cybris-net/00-bootstrap.tfstate`.
+Protects the Simple Storage Service (S3) bucket that stores the state of every
+stack, this one included.
 
-Apply with the administrator profile. The bucket was adopted with `import`
-blocks on 2026-10-04 and they were removed once the state held it; the
-repository README keeps them under "Adopting an existing state bucket",
-next to the procedure for creating the bucket on a new account.
+- **Apply with:** the administrator profile, from a workstation
+- **State:** `aws-cybris-net/00-bootstrap.tfstate`
+- **New account:** [create the bucket first](../../docs/rebuild.md#creating-the-state-bucket-from-nothing)
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
