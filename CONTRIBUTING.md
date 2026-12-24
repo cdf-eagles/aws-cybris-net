@@ -84,7 +84,7 @@ release.
 | Checkov | `ci/checkov/requirements.txt`, apart because it needs an older `packaging` | Dependabot |
 | Hooks | `.pre-commit-config.yaml` | Dependabot |
 | Actions | `.github/workflows` | Dependabot |
-| AWS provider | Each stack's `.terraform.lock.hcl` | Dependabot; `40-sites/freebsd-images` by hand |
+| AWS provider | Each stack's `.terraform.lock.hcl` | Dependabot |
 | gitleaks, terraform-docs, and the Snyk command-line tool | The workflows' `env`, with a checksum | Hand |
 | OpenTofu, tflint, and Python | The workflows' `env` | Hand |
 

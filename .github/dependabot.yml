@@ -43,6 +43,7 @@ updates:
     directories:
       - "/stacks/*"
       - "/stacks/30-hosts/*"
+      - "/stacks/40-sites/*"
     schedule:
       interval: weekly
       day: monday

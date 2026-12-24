@@ -41,7 +41,8 @@ data "aws_iam_policy_document" "ec2_trust" {
 }
 
 # persephone: Systems Manager Session Manager only. The host calls no other
-# AWS API, so the role carries the managed core policy and nothing else.
+# AWS API, so the role carries the managed core policy and the session
+# transcripts policy in session-manager.tf.
 resource "aws_iam_role" "ec2_persephone" {
   name               = "ec2-persephone"
   description        = "persephone.cybris.net instance role: Systems Manager Session Manager (AmazonSSMManagedInstanceCore) only."
