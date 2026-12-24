@@ -4,6 +4,9 @@
   - The README is cut to what the repository is, its stacks, and how to work on one. Its reference text, shortened, moves to `CONTRIBUTING.md` (rules, checks, and continuous integration (CI)), `docs/setup.md`, `docs/rebuild.md`, and `docs/github-settings.md`, the listing of the state bucket's finished `import` blocks is deleted, and the stack READMEs lose their finished adoption history. Found internally from backlog item 847.
   - The documentation no longer names a `modules/` directory, an `imports.tf` in `stacks/00-bootstrap`, or an apply from CI, none of which exist, and it names the two stacks that need an `op.env`. Found internally from backlog item 847.
   - The README shows badges for the Plan workflow, the SonarCloud quality gate, and the license. Found internally from backlog item 847.
+  - The `main` ruleset also requires `plan (40-sites/freebsd-images)` (`scripts/github-settings/aws-cybris-net.conf`), so a change whose plan of that stack fails, or lists a destroy or a replace, can no longer merge. Found internally from backlog item 848.
+  - Dependabot also raises the provider lock of the `40-sites` stacks, which were raised by hand. Found internally from backlog item 848.
+  - The comment on persephone's instance role names its session transcripts policy. Found internally from backlog item 848.
 - 2026-12-22
   - zpool-status-exporter's `main` ruleset also requires its three smoke test jobs (`scripts/github-settings/zpool-status-exporter.conf`), which run the built exporter against a real ZFS pool on Linux and on two FreeBSD releases, so a change that fails there can no longer merge. Found internally from backlog item 821.
 - 2026-12-17
