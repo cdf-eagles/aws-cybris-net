@@ -92,6 +92,17 @@ The `tool-pins` hook fails when `.tool-versions` or a download line in
 [docs/prerequisites.md](docs/prerequisites.md) differs from the
 workflows' `env`.
 
+### Package cooldown
+
+CI installs no Python package released less than seven days ago
+(`PIP_UPLOADED_PRIOR_TO` in `validate.yml`), and Dependabot's version updates wait the
+same seven days.
+
+Its security updates do not wait, so CI fails on one for a Python package until
+the release is seven days old. To merge it sooner, push a commit to its branch
+that sets `PIP_UPLOADED_PRIOR_TO` to `P0D` in `validate.yml`, and restore `P7D`
+once the release is seven days old.
+
 ### Secrets
 
 | Secret | Value |

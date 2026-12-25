@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-12-25
+  - Every job runs on GitHub's Ubuntu 26.04 image instead of Ubuntu 24.04, and the Tool drift call moves to v1.1.3, which does too. `.github/actionlint.yaml` declares the `ubuntu-26.04` label, which actionlint v1.7.12 does not know yet. Found internally from backlog item 664.
+  - Continuous integration (CI) installs no Python package released less than seven days ago, dependencies and those of pre-commit's Python hooks included, so a compromised release has a week to be found before CI runs it. `CONTRIBUTING.md` says how to merge a security update sooner. Found internally from backlog item 861.
 - 2026-12-23
   - The README is cut to what the repository is, its stacks, and how to work on one. Its reference text, shortened, moves to `CONTRIBUTING.md` (rules, checks, and continuous integration (CI)), `docs/setup.md`, `docs/rebuild.md`, and `docs/github-settings.md`, the listing of the state bucket's finished `import` blocks is deleted, and the stack READMEs lose their finished adoption history. Found internally from backlog item 847.
   - The documentation no longer names a `modules/` directory, an `imports.tf` in `stacks/00-bootstrap`, or an apply from CI, none of which exist, and it names the two stacks that need an `op.env`. Found internally from backlog item 847.
