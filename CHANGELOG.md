@@ -2,6 +2,7 @@
 
 - 2026-12-26
   - persephone's first boot installs `amazon-ssm-agent` when the image has no `ssm-user`. The Amazon Web Services (AWS) Marketplace product's FreeBSD 15.2 image is FreeBSD's "small" build, which leaves the package out, so a rebuild from it would have ended with a failure and been refused by Ansible; images that bring the account are handled as before. The running host does not change. Found internally from backlog item 875.
+  - persephone's first boot no longer renumbers `ssm-user` to 9002; it only gives the account its home on the volume. The package deletes the account at each upgrade and creates it again with the next free ID, so a fixed ID lasted only until the next upgrade. Found internally from backlog item 881.
 - 2026-12-25
   - Every job runs on GitHub's Ubuntu 26.04 image instead of Ubuntu 24.04, and the Tool drift call moves to v1.1.3, which does too. `.github/actionlint.yaml` declares the `ubuntu-26.04` label, which actionlint v1.7.12 does not know yet. Found internally from backlog item 664.
   - Continuous integration (CI) installs no Python package released less than seven days ago, dependencies and those of pre-commit's Python hooks included, so a compromised release has a week to be found before CI runs it. `CONTRIBUTING.md` says how to merge a security update sooner. Found internally from backlog item 861.

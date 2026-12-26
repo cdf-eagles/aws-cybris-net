@@ -46,7 +46,8 @@ The Plan workflow reads the same values from repository secrets.
 5. creates the login account with its UID and GID, `/bin/sh`, no password, and
    no other group, and changes nothing in a home that exists
 6. creates `ec2-user` as 1000:1000 in `wheel`, and gives it `/home/ec2-user`
-7. renumbers `ssm-user` from 1001 to 9002 and gives it its files
+7. gives `/home/ssm-user` to `ssm-user`, whose ID changes whenever its package,
+   `amazon-ssm-agent`, is upgraded
 
 It logs to `/var/log/user_data.log`, which ends with
 `user_data end <time>, <n> failure(s)`. A second run changes nothing. Anything

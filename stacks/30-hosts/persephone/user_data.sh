@@ -55,7 +55,7 @@ else
 fi
 
 # FreeBSD's "base" images bring amazon-ssm-agent, whose package creates
-# ssm-user; the "small" images leave it out. ssm-user is renumbered below.
+# ssm-user; the "small" images leave it out.
 if pw usershow -n ssm-user >/dev/null 2>&1; then
 	echo "ssm-user came with the image"
 elif pkg install -y amazon-ssm-agent; then
@@ -266,9 +266,8 @@ if mount -p | listed /dev/gpt/homedirs /home -; then
 		fi
 	fi
 	# ec2-user has fixed IDs, 1000:1000: below the 1001 the image's own accounts
-	# start from (ssm-user takes 1001; it moves to 9002 below) and never used by
-	# the ports tree. Its home on the volume is handed to it when another ID
-	# owns it.
+	# start from (ssm-user takes 1001) and never used by the ports tree. Its home
+	# on the volume is handed to it when another ID owns it.
 	ec2home=/home/ec2-user
 	ec2id=1000
 	if ! pw usershow -n ec2-user >/dev/null 2>&1; then
@@ -294,43 +293,17 @@ if mount -p | listed /dev/gpt/homedirs /home -; then
 			fi
 		fi
 	fi
-	# amazon-ssm-agent's package creates ssm-user at 1001:1001. persephone
-	# keeps it at 9002:9002 (certbot holds 9001), the IDs that own its home on
-	# the volume and the ones persephone.cybris.net's persephone_customizations
-	# role checks. At first boot it owns only what its package made, so it is
-	# renumbered here and those files re-owned; the data volumes are skipped,
-	# since their files already carry 9002. Later, renumbering would be a job
-	# for a person, which is why the role only checks.
-	ssmid=9002
+	# amazon-ssm-agent's package owns ssm-user: each upgrade of it deletes the
+	# account and creates it again with the next free ID. So the ID is left as
+	# it is, and the account's home on the volume follows it.
 	ssmhome=/home/ssm-user
 	if ! pw usershow -n ssm-user >/dev/null 2>&1; then
-		fail "there is no ssm-user; persephone_customizations will refuse the host"
-	else
-		ssmold=$(id -u ssm-user)
-		ssmoldg=$(id -g ssm-user)
-		if [ "$ssmold:$ssmoldg" = "$ssmid:$ssmid" ]; then
-			echo "ssm-user is $ssmid:$ssmid; left as is"
-		elif { [ "$ssmold" != "$ssmid" ] && pw usershow -u "$ssmid" >/dev/null 2>&1; } ||
-			{ [ "$ssmoldg" != "$ssmid" ] && pw groupshow -g "$ssmid" >/dev/null 2>&1; }; then
-			fail "uid or gid $ssmid is taken; ssm-user left at $ssmold:$ssmoldg"
-		elif pw groupmod ssm-user -g "$ssmid" && pw usermod ssm-user -u "$ssmid" -g "$ssmid"; then
-			if find / \( -path /dev -o -path /home -o -path /usr/local/www/apache24 \) -prune -o \
-				-user "$ssmold" -exec chown -h "$ssmid" {} + &&
-				find / \( -path /dev -o -path /home -o -path /usr/local/www/apache24 \) -prune -o \
-					-group "$ssmoldg" -exec chgrp -h "$ssmid" {} +; then
-				echo "ssm-user renumbered $ssmold:$ssmoldg -> $ssmid:$ssmid and its files re-owned"
-			else
-				fail "re-own ssm-user's files after renumbering"
-			fi
+		fail "there is no ssm-user; Session Manager cannot open a session"
+	elif [ -d "$ssmhome" ] && [ "$(stat -f %u:%g "$ssmhome")" != "$(id -u ssm-user):$(id -g ssm-user)" ]; then
+		if chown -R ssm-user:ssm-user "$ssmhome"; then
+			echo "$ssmhome handed to ssm-user (uid $(id -u ssm-user))"
 		else
-			fail "renumber ssm-user to $ssmid:$ssmid"
-		fi
-		if [ -d "$ssmhome" ] && [ "$(stat -f %u:%g "$ssmhome")" != "$(id -u ssm-user):$(id -g ssm-user)" ]; then
-			if chown -R ssm-user:ssm-user "$ssmhome"; then
-				echo "$ssmhome handed to ssm-user (uid $(id -u ssm-user))"
-			else
-				fail "chown $ssmhome"
-			fi
+			fail "chown $ssmhome"
 		fi
 	fi
 	ls -lnd /home/*
