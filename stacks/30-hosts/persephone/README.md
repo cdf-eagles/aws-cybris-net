@@ -36,7 +36,8 @@ The Plan workflow reads the same values from repository secrets.
 `user_data.sh` runs once, as root, at the first boot of a new instance. It:
 
 1. installs `python3` and `sudo`, and gives `ec2-user` a sudo rule without a
-   password, for Ansible
+   password, for Ansible; installs `amazon-ssm-agent` when the image has no
+   `ssm-user`, as FreeBSD's "small" images do not
 2. unmounts the image's empty `zroot/home` and keeps it from mounting, so it
    cannot hide the home volume
 3. waits up to five minutes for each data volume to attach
@@ -45,7 +46,7 @@ The Plan workflow reads the same values from repository secrets.
 5. creates the login account with its UID and GID, `/bin/sh`, no password, and
    no other group, and changes nothing in a home that exists
 6. creates `ec2-user` as 1000:1000 in `wheel`, and gives it `/home/ec2-user`
-7. renumbers the image's `ssm-user` from 1001 to 9002 and gives it its files
+7. renumbers `ssm-user` from 1001 to 9002 and gives it its files
 
 It logs to `/var/log/user_data.log`, which ends with
 `user_data end <time>, <n> failure(s)`. A second run changes nothing. Anything

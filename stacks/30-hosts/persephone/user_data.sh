@@ -54,6 +54,16 @@ else
 	fail "pkg install python3 sudo"
 fi
 
+# FreeBSD's "base" images bring amazon-ssm-agent, whose package creates
+# ssm-user; the "small" images leave it out. ssm-user is renumbered below.
+if pw usershow -n ssm-user >/dev/null 2>&1; then
+	echo "ssm-user came with the image"
+elif pkg install -y amazon-ssm-agent; then
+	echo "amazon-ssm-agent installed for its ssm-user"
+else
+	fail "pkg install amazon-ssm-agent"
+fi
+
 # The image mounts an empty zroot/home on /home; it would hide the home volume
 # or be hidden by it, depending on the mount order.
 if zfs list -H -o name zroot/home >/dev/null 2>&1; then
@@ -256,9 +266,9 @@ if mount -p | listed /dev/gpt/homedirs /home -; then
 		fi
 	fi
 	# ec2-user has fixed IDs, 1000:1000: below the 1001 the image's own accounts
-	# start from (the image's ssm-user takes 1001; it moves to 9002 below) and
-	# never used by the ports tree. Its home on the volume is handed to it when
-	# another ID owns it.
+	# start from (ssm-user takes 1001; it moves to 9002 below) and never used by
+	# the ports tree. Its home on the volume is handed to it when another ID
+	# owns it.
 	ec2home=/home/ec2-user
 	ec2id=1000
 	if ! pw usershow -n ec2-user >/dev/null 2>&1; then
@@ -284,17 +294,17 @@ if mount -p | listed /dev/gpt/homedirs /home -; then
 			fi
 		fi
 	fi
-	# ssm-user comes with the image at 1001:1001. persephone keeps it at
-	# 9002:9002 (certbot holds 9001), the IDs that own its home on the volume
-	# and the ones persephone.cybris.net's persephone_customizations role
-	# checks. At first boot it owns only what the image made, so it is
+	# amazon-ssm-agent's package creates ssm-user at 1001:1001. persephone
+	# keeps it at 9002:9002 (certbot holds 9001), the IDs that own its home on
+	# the volume and the ones persephone.cybris.net's persephone_customizations
+	# role checks. At first boot it owns only what its package made, so it is
 	# renumbered here and those files re-owned; the data volumes are skipped,
 	# since their files already carry 9002. Later, renumbering would be a job
 	# for a person, which is why the role only checks.
 	ssmid=9002
 	ssmhome=/home/ssm-user
 	if ! pw usershow -n ssm-user >/dev/null 2>&1; then
-		fail "the image has no ssm-user; persephone_customizations will refuse the host"
+		fail "there is no ssm-user; persephone_customizations will refuse the host"
 	else
 		ssmold=$(id -u ssm-user)
 		ssmoldg=$(id -g ssm-user)
