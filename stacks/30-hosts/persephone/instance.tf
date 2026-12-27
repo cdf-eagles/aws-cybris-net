@@ -4,7 +4,7 @@
 resource "aws_instance" "this" {
   #checkov:skip=CKV_AWS_126:detailed monitoring costs more than one host's graphs are worth
   #checkov:skip=CKV_AWS_135:t3a instances are EBS-optimized by default, whatever the launch flag says
-  ami           = "ami-00a1141286ec55116"
+  ami           = "ami-010dd34606a5ef3c6"
   instance_type = "t3a.medium"
   key_name      = var.key_pair_name
   user_data = templatefile("${path.module}/user_data.sh", {

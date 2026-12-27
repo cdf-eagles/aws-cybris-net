@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-26
+  - `stacks/30-hosts/persephone` names the FreeBSD 15.2-RELEASE image (`ami-010dd34606a5ef3c6`) in place of the 15.1 one, so a rebuild no longer returns the host to a release whose support ends on 2027-03-31. Plans ignore the image of the running instance, so nothing changes until a rebuild; a disposable host was built from it and passed every check on 2026-12-26. Found internally from backlog item 867.
   - Every stack locks the Amazon Web Services (AWS) provider at 6.75.0, up from 6.74.0, and the READMEs' provider tables move with it. This replaces Dependabot's pull request for four of the five stacks, which cannot pass continuous integration (CI): terraform-docs rewrites those tables, and Dependabot gets no OpenID Connect token for plans.
   - persephone's first boot installs `amazon-ssm-agent` when the image has no `ssm-user`. The Amazon Web Services (AWS) Marketplace product's FreeBSD 15.2 image is FreeBSD's "small" build, which leaves the package out, so a rebuild from it would have ended with a failure and been refused by Ansible; images that bring the account are handled as before. The running host does not change. Found internally from backlog item 875.
   - persephone's first boot no longer renumbers `ssm-user` to 9002; it only gives the account its home on the volume. The package deletes the account at each upgrade and creates it again with the next free ID, so a fixed ID lasted only until the next upgrade. Found internally from backlog item 881.
