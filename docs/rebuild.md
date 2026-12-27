@@ -35,14 +35,14 @@ Also make the [`op.env`](setup.md#secrets-in-openv) of `10-account` and of
    - Needed before the instance is first created or replaced; without it the
      launch fails with `OptInRequired`.
    - In the console, in `us-east-1`, as the engineer role: Elastic Compute Cloud
-     (EC2), AMIs, Public images, search for `ami-00a1141286ec55116`, open its
+     (EC2), AMIs, Public images, search for `ami-010dd34606a5ef3c6`, open its
      Marketplace product, and subscribe. The Manage subscriptions page lists the
      subscription.
 
    Check that the image still exists:
 
    ```sh
-   aws ec2 describe-images --image-ids ami-00a1141286ec55116 --query 'Images[].[Name,State]' --output text --profile cybris-engineer --region us-east-1
+   aws ec2 describe-images --image-ids ami-010dd34606a5ef3c6 --query 'Images[].[Name,State]' --output text --profile cybris-engineer --region us-east-1
    ```
 
    An empty answer means that it is gone: set a new `ami` in
