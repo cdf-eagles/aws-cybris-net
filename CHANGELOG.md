@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-26
+  - Every stack locks the Amazon Web Services (AWS) provider at 6.75.0, up from 6.74.0, and the READMEs' provider tables move with it. This replaces Dependabot's pull request for four of the five stacks, which cannot pass continuous integration (CI): terraform-docs rewrites those tables, and Dependabot gets no OpenID Connect token for plans.
   - persephone's first boot installs `amazon-ssm-agent` when the image has no `ssm-user`. The Amazon Web Services (AWS) Marketplace product's FreeBSD 15.2 image is FreeBSD's "small" build, which leaves the package out, so a rebuild from it would have ended with a failure and been refused by Ansible; images that bring the account are handled as before. The running host does not change. Found internally from backlog item 875.
   - persephone's first boot no longer renumbers `ssm-user` to 9002; it only gives the account its home on the volume. The package deletes the account at each upgrade and creates it again with the next free ID, so a fixed ID lasted only until the next upgrade. Found internally from backlog item 881.
 - 2026-12-25
