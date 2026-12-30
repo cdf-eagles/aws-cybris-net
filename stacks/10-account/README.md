@@ -156,7 +156,7 @@ All of them mail `alert_email`.
 | Alert | Fires when |
 |---|---|
 | `Cybris.Net Budget` | the month's cost passes 85 or 100 percent of `budget_limit_usd`, or is forecast to pass 100 percent |
-| `Restic backups (soundwave)` | costs tagged `Backup = soundwave-restic` pass $2 a month, actual or forecast |
+| `Restic backups (soundwave)` | costs tagged `Backup = soundwave-restic` pass $3 a month, actual or forecast |
 | `Savings Plans utilization` | a day's utilization falls below 80 percent |
 | Cost Anomaly Detection | an anomaly reaches at least $5 **and** at least 20 percent |
 

@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-30
+  - The monthly budget `Restic backups (soundwave)` alerts at $3 instead of $2. The backups now include seven days of camera clips, which with everything else should cost about $1 a month. The expected plan is 0 to add, 1 to change (the budget), 0 to destroy. Found internally from backlog item 907.
 - 2026-12-26
   - `stacks/30-hosts/persephone` names the FreeBSD 15.2-RELEASE image (`ami-010dd34606a5ef3c6`) in place of the 15.1 one, so a rebuild no longer returns the host to a release whose support ends on 2027-03-31. Plans ignore the image of the running instance, so nothing changes until a rebuild; a disposable host was built from it and passed every check on 2026-12-26. Found internally from backlog item 867.
   - Every stack locks the Amazon Web Services (AWS) provider at 6.75.0, up from 6.74.0, and the READMEs' provider tables move with it. This replaces Dependabot's pull request for four of the five stacks, which cannot pass continuous integration (CI): terraform-docs rewrites those tables, and Dependabot gets no OpenID Connect token for plans.
