@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-30
+  - Replaced FreeBSD images in the `freebsd-images` bucket move from Simple Storage Service (S3) Standard to S3 Glacier Instant Retrieval after one day, at about a sixth of the price, and are deleted after 91 days instead of 60, because that storage class bills at least 90 days. The current images and the page stay in Standard. The expected plan is 0 to add, 1 to change (the lifecycle rule), 0 to destroy. Found internally from backlog item 908.
   - The monthly budget `Restic backups (soundwave)` alerts at $3 instead of $2. The backups now include seven days of camera clips, which with everything else should cost about $1 a month. The expected plan is 0 to add, 1 to change (the budget), 0 to destroy. Found internally from backlog item 907.
 - 2026-12-26
   - `stacks/30-hosts/persephone` names the FreeBSD 15.2-RELEASE image (`ami-010dd34606a5ef3c6`) in place of the 15.1 one, so a rebuild no longer returns the host to a release whose support ends on 2027-03-31. Plans ignore the image of the running instance, so nothing changes until a rebuild; a disposable host was built from it and passed every check on 2026-12-26. Found internally from backlog item 867.
