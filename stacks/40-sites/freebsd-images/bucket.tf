@@ -56,7 +56,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
   transition_default_minimum_object_size = "all_storage_classes_128K"
 
   rule {
-    id     = "expire-noncurrent-60d"
+    id     = "archive-then-expire-noncurrent"
     status = "Enabled"
 
     filter {}
@@ -65,8 +65,14 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
       expired_object_delete_marker = true
     }
 
+    noncurrent_version_transition {
+      noncurrent_days = 1
+      storage_class   = "GLACIER_IR"
+    }
+
+    # 90 days after the move, the shortest time the storage class bills.
     noncurrent_version_expiration {
-      noncurrent_days = 60
+      noncurrent_days = 91
     }
 
     abort_incomplete_multipart_upload {

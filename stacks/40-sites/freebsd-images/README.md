@@ -20,6 +20,10 @@ bucket behind CloudFront.
 - **Caching:** objects uploaded with `Cache-Control: no-cache` are revalidated
   on every request. The publish workflows invalidate the cache after each
   upload.
+- **Old versions:** each upload keeps the image it replaces as an old version,
+  in S3 Glacier Instant Retrieval, until the lifecycle rule in `bucket.tf`
+  deletes it. Copying one back over the current object restores it at once,
+  for a retrieval fee.
 - **Errors:** a missing object reaches CloudFront as 403, so 403 and 404 both
   show `/error.html` with status 404.
 - **Names:** do not rename the distribution's web access control list (ACL); a
