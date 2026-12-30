@@ -93,7 +93,7 @@ resource "aws_ce_cost_allocation_tag" "backup" {
 resource "aws_budgets_budget" "restic_soundwave" {
   name         = "Restic backups (soundwave)"
   budget_type  = "COST"
-  limit_amount = "2"
+  limit_amount = "3"
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
 
