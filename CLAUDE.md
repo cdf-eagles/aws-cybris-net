@@ -49,7 +49,7 @@ repeated here.
 `pre-commit run --all-files` must pass. It runs `tofu fmt`, `tofu validate`
 (with `-backend=false`), tflint with the Amazon Web Services (AWS) ruleset, Checkov with
 `.checkov.yml`, terraform-docs on every stack `README.md`, secret scanning, and
-actionlint. GitHub Actions minutes are limited, so the pull-request workflow
+arbitre. GitHub Actions minutes are limited, so the pull-request workflow
 is not the place to find a formatting error.
 
 ## Writing rule: expand an acronym at first use

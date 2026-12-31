@@ -46,10 +46,11 @@ repos:
     rev: v0.12.0.1
     hooks:
       - id: shellcheck
-  - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.12
+  - repo: https://github.com/mxr/mirrors-arbitre
+    rev: v3.2.0
     hooks:
-      - id: actionlint
+      - id: arbitre
+        args: [--profile=correctness]
   # Every copy of a pinned tool version must match the workflow env: pin; the
   # weekly Tool drift job reads only the workflow pins.
   - repo: local
