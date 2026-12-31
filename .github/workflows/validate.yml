@@ -111,7 +111,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: checkov --config-file .checkov.yml
 
-      # The hooks of .pre-commit-config.yaml not run above; actionlint turns its
+      # The hooks of .pre-commit-config.yaml not run above; arbitre turns its
       # shellcheck checks off when shellcheck is not on PATH.
       - name: pre-commit
         if: ${{ !cancelled() }}
@@ -120,6 +120,10 @@ jobs:
         run: |
           set -euo pipefail
           command -v shellcheck
+          # Until 2027-01-03 the seven-day wait would refuse arbitre 3.2.0.
+          if [ "$(date -u +%Y%m%d)" -lt 20270103 ]; then
+            export PIP_UPLOADED_PRIOR_TO=2026-12-27T00:00:00Z
+          fi
           pre-commit run --all-files --show-diff-on-failure
 
   snyk:

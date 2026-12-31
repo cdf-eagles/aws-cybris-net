@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-30
+  - The workflow files are checked by arbitre v3.2.0, a maintained fork of actionlint, instead of actionlint, because actionlint has had no commit since April 2026. The checks stay the same, plus about 15 that only arbitre has. arbitre knows the Ubuntu 26.04 runner labels, so `.github/actionlint.yaml` is removed. `docs/prerequisites.md` lists ShellCheck instead of actionlint: pre-commit installs arbitre itself. Until 2027-01-03, the job's hooks step accepts Python packages uploaded before 2026-12-27, because this release is less than seven days old. Found internally from backlog item 345.
   - Replaced FreeBSD images in the `freebsd-images` bucket move from Simple Storage Service (S3) Standard to S3 Glacier Instant Retrieval after one day, at about a sixth of the price, and are deleted after 91 days instead of 60, because that storage class bills at least 90 days. The current images and the page stay in Standard. The expected plan is 0 to add, 1 to change (the lifecycle rule), 0 to destroy. Found internally from backlog item 908.
   - The monthly budget `Restic backups (soundwave)` alerts at $3 instead of $2. The backups now include seven days of camera clips, which with everything else should cost about $1 a month. The expected plan is 0 to add, 1 to change (the budget), 0 to destroy. Found internally from backlog item 907.
 - 2026-12-26
